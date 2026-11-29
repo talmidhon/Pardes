@@ -10042,7 +10042,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/commonMain/sqldelight/io/github/kdroidfilter/seforimapp/db/StudyPlans.sq`
 
 - **Feature:** Daily study plans.
-- **Size:** 218 lines.
+- **Size:** 221 lines.
 - **What:** the tables `study_plan` (the book by id, title and categories' titles; the depth; the first unit by its
   headings, `\u001F` between two; how many a day; the first day as an epoch day; the weekdays as bits, Sunday lowest;
   whether to start again; the order) and `study_plan_done` (a plan's days marked learnt, key `planId, day`), and their
@@ -10061,6 +10061,7 @@ its book or category is found in one field as the search's bar finds them, with 
   Since the history's upgrade (2026-11-29): `study_plan_tracking`, the tracking modes after the first (from which day each holds; made in a
   user DB of before by `CREATE TABLE IF NOT EXISTS`, a plan without a row read by its one mode throughout), with `selectTrackings`,
   `saveTracking` and `deleteTrackingsOf`.
+  `savePause` too (a pause with its end, to put a day's pause back).
 - **Reached from:** `StudyPlanStore.kt` (through SQLDelight's generated `UserSettingsDb`).
 - **Follows:** Zayit's user-DB `.sq` files beside it, created with `IF NOT EXISTS`, and `CommentatorDefaults.sq`, which
   keeps a book by names so that a new library finds it.
@@ -10069,7 +10070,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/study/StudyPlanStore.kt`
 
 - **Feature:** Daily study plans.
-- **Size:** 477 lines.
+- **Size:** 510 lines.
 - **What:** `StudyPlan` (a plan's book, depth, first unit, pace, first day, weekdays and restart) and `StudyPlanStore`,
   the plans and their ticks in the user DB: `plans`, `save` (a new one last, its id), `delete` (with its ticks),
   `doneOn` and `setDone`, and a `revision` flow; the weekdays as one number (`toMask`, `weekdaysOf`). Since request 64
@@ -10086,6 +10087,8 @@ its book or category is found in one field as the search's bar finds them, with 
   today (the same day's replaced, one back to the mode before it leaving none) and `study_plan_meta.tracking` stays the mode the plan began
   with, which is what a plan of before had, so its history reads as it did; before it began, it is the mode it begins with; `delete` takes
   the changes too.
+  `setReports` (many days reported or taken back at once; `setReport` is one of them) and `setDaysPaused` (days paused alone or taken out
+  of a pause, kept as `withDayPaused` joins and splits the periods).
 - **Reached from:** `AppCoreBindings.kt` (`provideStudyPlanStore`), `AppGraph.kt`, `StudyWidget.kt`,
   `StudyPlanEditor.kt`.
 - **Follows:** Zayit's user-DB stores (`ShnayimMikraStore`: a SQLDelight table, `Dispatchers.IO`, a `revision` flow).
@@ -10249,7 +10252,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/core/study/StudyPlanStoreTest.kt`
 
 - **Feature:** Daily study plans.
-- **Size:** 291 lines.
+- **Size:** 326 lines.
 - **What:** a plan kept with every field, a new one last, changed in place; a day's tick marked and unmarked; a plan
   deleted with its ticks; the weekdays as one number and back. Since request 64 of stage 3: a category's plan keeps its
   category, its base books alone, its unit and its days, and a book's plain plan none; a part of several days ticked on
@@ -10260,6 +10263,7 @@ its book or category is found in one field as the search's bar finds them, with 
   with all it holds. The goal's edit of the first test is now a change from the day. Run in the Gradle build.
   Since the history's upgrade (2026-11-29): a tracking mode changed after the plan began a change from today, kept apart from the one it began
   with, replaced the same day and left out when it goes back; before the plan began, the mode it begins with.
+  Many days reported and taken back at once; a day paused alone and taken out, in a longer pause too.
 - **Reached from:** the JVM tests.
 - **Follows:** Zayit's store tests (an in-memory `UserSettingsDb`).
 - **Tests:** it is one (unit).
@@ -10278,7 +10282,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/study/StudyTracking.kt`
 
 - **Feature:** Daily study plans (the daily portion's upgrade).
-- **Size:** 207 lines.
+- **Size:** 261 lines.
 - **What:** how a plan's days are reported and counted, in plain Kotlin on `java.time` alone (no Compose, no DB, so that it can be
   taken out of Pardes): `DayReport` (done, partly, not), `TrackingMode` (only the days done, only the days not done, every
   day: what a day without a report means; switching loses no report), `PlanState`, `GoalChange`, `PausePeriod`,
@@ -10287,6 +10291,8 @@ its book or category is found in one field as the search's bar finds them, with 
   days done: rest, pause and today's pending day do not end one, a day partly done, missed or unreported does).
   Since the history's upgrade (2026-11-29): `TrackingChange` and `trackingOn` (the mode in force on a day), so that switching the mode
   leaves the days before it read as they were, and `HistoryFilter` (all, done, partly, not done, missing: not done or never reported).
+  And `withDayPaused` (a day paused alone or taken out of a pause: a longer pause is split, the periods that meet are joined) and `daysBetween`
+  (the days from one to another in a list's order).
 - **Reached from:** `StudyPlanStore.kt`, `StudyProgress.kt`, `StudyPlanEditor.kt`, `StudyHistory.kt`, `StudyWidget.kt`.
 - **Follows:** Pardes's `StudyParts.kt` (plain functions over data, the logic apart from the widget).
 - **Tests:** `StudyTrackingTest`.
@@ -10320,7 +10326,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/study/StudyHistory.kt`
 
 - **Feature:** Daily study plans (the daily portion's upgrade).
-- **Size:** 251 lines.
+- **Size:** 307 lines.
 - **What:** a plan's history in a window of its own (`StudyHistoryWindow`, in `EditorWindow`): the days by outcome, the share of the goal
   kept, the current run and the best, how far into the content the plan is, and each day, the latest first, with its part,
   what it was, its goal where the plan's goal changed, and buttons (`ReportChip`) to report it again, done, partly or not, a
@@ -10328,6 +10334,8 @@ its book or category is found in one field as the search's bar finds them, with 
   Since the history's upgrade (2026-11-29): the days are listed one to a line, dated as the luach dates them (`hebrewDateLabel`: weekday,
   day and month, the year only when it is not this one, the civil date short), under a filter (`FilterChips`, `filterLabel`: all, done,
   partly, not done, missing) that `historyRows` takes, with the statistics in two lines and a note when the tracking was changed.
+  Then days can be chosen (`HistorySelection`, `SelectionTools`, `SelectionBar` of `StudyHistorySelection.kt`) and reported or paused together,
+  and each row has a small button to pause that day alone or take it out of a pause.
 - **Reached from:** `StudyWidget.kt` (`Detached`, from the card's "היסטוריה").
 - **Follows:** `StudyPlanEditor.kt`'s window.
 - **Tests:** tried in the app: none yet (see the notes).
@@ -10360,10 +10368,11 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/core/study/StudyTrackingTest.kt`
 
 - **Feature:** Daily study plans (the daily portion's upgrade).
-- **Size:** 138 lines.
+- **Size:** 184 lines.
 - **What:** a day's outcome in each of the three tracking modes, a day partly done, the days not counted, switching the mode losing no
   report, the statistics and the runs, a pause's period, the codes read.
   Since the history's upgrade (2026-11-29): the mode in force on a day, and what each history filter lists.
+  A day paused alone, joined to the pauses it meets and taken out of one; the days between two.
 - **Reached from:** the JVM tests.
 - **Follows:** `StudyPartsTest`.
 - **Tests:** it is one (unit).
@@ -10379,6 +10388,29 @@ its book or category is found in one field as the search's bar finds them, with 
   Since the history's upgrade (2026-11-29): a change of the mode leaving the days before it as they were.
 - **Reached from:** the JVM tests.
 - **Follows:** `StudyPartsTest`.
+- **Tests:** it is one (unit).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/study/StudyHistorySelection.kt`
+
+- **Feature:** Daily study plans (the history's upgrade).
+- **Size:** 152 lines.
+- **What:** many days of a plan's history chosen at once: `HistorySelection` (one by one, all of the list, or a range from a first day to a last; ending the
+  choice forgets it), `reportableDays` and `pausedDays` (which of the days chosen can be reported or paused, and which taken out of a pause),
+  `SelectionTools` (begin or end, all, range, none) and `SelectionBar` (report them done, partly or not, take the reports back, pause them or
+  take them out of a pause).
+- **Reached from:** `StudyHistory.kt`.
+- **Follows:** `StudyHistory.kt`'s buttons (`HoverBox` texts).
+- **Tests:** `StudyHistorySelectionTest`.
+- **Notes:** the Hebrew texts are literals in Kotlin, as in Pardes's other widgets; not run or seen: the build was not available when it was written.
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/study/StudyHistorySelectionTest.kt`
+
+- **Feature:** Daily study plans (the history's upgrade).
+- **Size:** 59 lines.
+- **What:** a day picked and let go, a range from the first day to the last whichever comes first, all of the list and ending the choice, and the days
+  that can be reported, paused or taken out of a pause.
+- **Reached from:** the JVM tests.
+- **Follows:** `StudyScheduleTest`.
 - **Tests:** it is one (unit).
 
 ### The Home's acrylic background

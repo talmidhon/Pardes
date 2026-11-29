@@ -178,6 +178,9 @@ INSERT OR IGNORE INTO study_plan_pause(planId, fromDay, untilDay) VALUES (:planI
 closePause:
 UPDATE study_plan_pause SET untilDay = :untilDay WHERE planId = :planId AND untilDay IS NULL;
 
+savePause:
+INSERT OR REPLACE INTO study_plan_pause(planId, fromDay, untilDay) VALUES (:planId, :fromDay, :untilDay);
+
 deletePause:
 DELETE FROM study_plan_pause WHERE planId = :planId AND fromDay = :fromDay;
 

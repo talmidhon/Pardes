@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,8 +48,12 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.toKotlinLocalDate
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.Orientation
+import org.jetbrains.jewel.ui.component.Checkbox
 import org.jetbrains.jewel.ui.component.Divider
+import org.jetbrains.jewel.ui.component.Icon
+import org.jetbrains.jewel.ui.component.IconButton
 import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.icons.AllIconsKeys
 import java.time.LocalDate
 
 // Pardes (the daily portion's upgrade): a plan's history, day by day, with what was reported for each day, which can be
@@ -76,6 +81,7 @@ internal fun StudyHistoryWindow(
     }
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
+    val selection = remember { HistorySelection() }
     EditorWindow(onClose, title = "היסטוריית ביצוע") {
         val current = shown
         if (current == null) {
@@ -88,19 +94,42 @@ internal fun StudyHistoryWindow(
         Spacer(Modifier.height(4.dp))
         current.stats?.let { StatsBox(it, current) }
         Spacer(Modifier.height(6.dp))
-        FilterChips(filter) { filter = it }
-        Spacer(Modifier.height(6.dp))
-        Divider(orientation = Orientation.Horizontal)
+        // What is listed changes with the filter: the days chosen are forgotten, so none is reported unseen
+        FilterChips(filter) {
+            filter = it
+            selection.clear()
+        }
         val rows = historyRows(current, filter)
+        val listed = rows.map { it.day }
+        SelectionTools(selection, listed)
+        if (selection.days.isNotEmpty()) {
+            val id = current.plan.id
+            SelectionBar(
+                count = selection.days.size,
+                onReport = { report -> scope.launch { store.setReports(id, reportableDays(rows, selection.days), report) } },
+                onPause = { paused ->
+                    val days = if (paused) reportableDays(rows, selection.days) else pausedDays(rows, selection.days)
+                    scope.launch { store.setDaysPaused(id, days, paused) }
+                },
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Divider(orientation = Orientation.Horizontal)
         if (rows.isEmpty()) {
             Text("אין ימים כאלה", fontSize = 12.sp, color = JewelTheme.globalColors.text.info, modifier = Modifier.padding(vertical = 8.dp))
         }
         val thisYear = JewishCalendar(LocalDate.now().toKotlinLocalDate(), state.inIsrael).jewishYear.toLong()
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(rows, key = { it.day.toEpochDay() }) { row ->
-                HistoryRow(current, row, hebrewDateLabel(row.day, state.inIsrael, thisYear)) { report ->
-                    scope.launch { store.setReport(current.plan.id, markDay(current.plan, row.day), report) }
-                }
+                HistoryRow(
+                    plan = current,
+                    row = row,
+                    date = hebrewDateLabel(row.day, state.inIsrael, thisYear),
+                    selection = selection,
+                    onPick = { selection.pick(row.day, listed) },
+                    onPause = { paused -> scope.launch { store.setDaysPaused(current.plan.id, listOf(row.day), paused) } },
+                    onReport = { report -> scope.launch { store.setReport(current.plan.id, markDay(current.plan, row.day), report) } },
+                )
             }
         }
     }
@@ -145,18 +174,34 @@ private fun StatsBox(
     }
 }
 
-/** One day on one line: its date, its part, what it was, and the buttons to report it again. */
+/**
+ * One day on one line: its box while days are being chosen, its date, its part, what it was, the buttons to report it
+ * again and the one to pause it, or take it out of a pause.
+ */
+@Suppress("LongParameterList") // the row's data and its three actions
 @Composable
 private fun HistoryRow(
     plan: ShownPlan,
     row: HistoryDay,
     date: String,
+    selection: HistorySelection,
+    onPick: () -> Unit,
+    onPause: (Boolean) -> Unit,
     onReport: (DayReport?) -> Unit,
 ) {
     val accent = rememberAccentColor(JewelTheme.isDark)
     val info = JewelTheme.globalColors.text.info
     val reportable = row.outcome != DayOutcome.REST && row.outcome != DayOutcome.PAUSED
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    val chosen = row.day in selection.days
+    val rowModifier = if (selection.active) Modifier.clickable(onClick = onPick) else Modifier
+    Row(rowModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (selection.active) {
+            Checkbox(
+                checked = chosen,
+                onCheckedChange = { onPick() },
+                modifier = Modifier.padding(end = 6.dp).testTag("study-pick-${row.day}"),
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(date, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val goal = if (plan.plan.goalChanges.isNotEmpty()) " · יעד ${row.calendar.goal}" else ""
@@ -167,6 +212,17 @@ private fun HistoryRow(
             listOf("✓" to DayReport.DONE, "½" to DayReport.PARTIAL, "✗" to DayReport.NOT_DONE).forEach { (label, report) ->
                 ReportChip(label, row.report == report, accent, reportable, "study-history-${row.day}-${report.code}") {
                     onReport(if (row.report == report) null else report)
+                }
+            }
+            // A pause of this day alone, apart from the plan's own pause
+            if (row.outcome != DayOutcome.REST) {
+                val paused = row.outcome == DayOutcome.PAUSED
+                IconButton(onClick = { onPause(!paused) }, modifier = Modifier.size(22.dp).testTag("study-pause-${row.day}")) {
+                    Icon(
+                        if (paused) AllIconsKeys.Actions.Execute else AllIconsKeys.Actions.Pause,
+                        contentDescription = if (paused) "בטל השהיית היום" else "השהה את היום",
+                        tint = info,
+                    )
                 }
             }
         }

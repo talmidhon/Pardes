@@ -80,6 +80,60 @@ data class PausePeriod(
     operator fun contains(day: LocalDate): Boolean = day >= from && (until == null || day < until)
 }
 
+/**
+ * [pauses] with [day] paused or, with [paused] false, taken out of its pause: a day inside a longer pause splits it in two,
+ * a day outside any makes a pause of that one day; the periods that meet are joined, so there are no two of a day.
+ */
+fun withDayPaused(
+    pauses: List<PausePeriod>,
+    day: LocalDate,
+    paused: Boolean,
+): List<PausePeriod> {
+    val next = day.plusDays(1)
+    val changed =
+        if (paused) {
+            if (pauses.any { day in it }) pauses else pauses + PausePeriod(day, next)
+        } else {
+            pauses.flatMap { period ->
+                if (day !in period) {
+                    listOf(period)
+                } else {
+                    listOfNotNull(
+                        PausePeriod(period.from, day).takeIf { day > period.from },
+                        PausePeriod(next, period.until).takeIf { period.until == null || next < period.until },
+                    )
+                }
+            }
+        }
+    return joined(changed)
+}
+
+// The periods in order, those that overlap or meet made one; one with no end swallows what follows it
+private fun joined(pauses: List<PausePeriod>): List<PausePeriod> {
+    val joined = ArrayList<PausePeriod>()
+    pauses.sortedBy { it.from }.forEach { period ->
+        val last = joined.lastOrNull()
+        when {
+            last == null || last.until != null && period.from > last.until -> joined += period
+            last.until == null || period.until == null -> joined[joined.lastIndex] = PausePeriod(last.from, null)
+            else -> joined[joined.lastIndex] = PausePeriod(last.from, maxOf(last.until, period.until))
+        }
+    }
+    return joined
+}
+
+/** The days of [days], in its order, from [first] through [last], whichever comes first; empty when either is not in it. */
+fun daysBetween(
+    days: List<LocalDate>,
+    first: LocalDate,
+    last: LocalDate,
+): List<LocalDate> {
+    val from = days.indexOf(first)
+    val to = days.indexOf(last)
+    if (from < 0 || to < 0) return emptyList()
+    return days.subList(minOf(from, to), maxOf(from, to) + 1)
+}
+
 /** What a day of a plan was, for the history and the statistics. */
 enum class DayOutcome {
     /** The goal was reached. */

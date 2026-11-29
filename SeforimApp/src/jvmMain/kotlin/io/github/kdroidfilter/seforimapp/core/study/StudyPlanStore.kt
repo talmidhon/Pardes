@@ -145,7 +145,9 @@ class StudyPlanStore(
                             },
                         books = books[row.id].orEmpty().map { PlanBookRef(it.bookId, it.bookTitle) },
                     ).withMeta(meta[row.id])
-                    .withTrackings(trackings[row.id].orEmpty().map { TrackingChange(LocalDate.ofEpochDay(it.fromDay), TrackingMode.of(it.mode)) })
+                    .withTrackings(
+                        trackings[row.id].orEmpty().map { TrackingChange(LocalDate.ofEpochDay(it.fromDay), TrackingMode.of(it.mode)) },
+                    )
             }
         }
 
@@ -275,12 +277,42 @@ class StudyPlanStore(
         planId: Long,
         day: LocalDate,
         report: DayReport?,
+    ): Unit = setReports(planId, listOf(day), report)
+
+    /** Reports each of [days] of plan [planId] as [report] at once, replacing what was reported before; null takes the reports back. */
+    suspend fun setReports(
+        planId: Long,
+        days: Collection<LocalDate>,
+        report: DayReport?,
     ): Unit =
         withContext(Dispatchers.IO) {
             queries.transaction {
-                queries.unmarkDone(planId, day.toEpochDay())
-                queries.deleteReport(planId, day.toEpochDay())
-                if (report != null) queries.saveReport(planId, day.toEpochDay(), report.code)
+                days.forEach { day ->
+                    queries.unmarkDone(planId, day.toEpochDay())
+                    queries.deleteReport(planId, day.toEpochDay())
+                    if (report != null) queries.saveReport(planId, day.toEpochDay(), report.code)
+                }
+            }
+            _revision.update { it + 1 }
+        }
+
+    /**
+     * Pauses each of [days] of plan [planId], or with [paused] false takes them out of its pauses: a pause of one day, in
+     * the middle of the plan or of a longer pause, which [pause] and [resume] (from a day on) do not reach.
+     */
+    suspend fun setDaysPaused(
+        planId: Long,
+        days: Collection<LocalDate>,
+        paused: Boolean,
+    ): Unit =
+        withContext(Dispatchers.IO) {
+            queries.transaction {
+                val kept =
+                    queries.selectPauses().executeAsList().filter { it.planId == planId }
+                        .map { PausePeriod(LocalDate.ofEpochDay(it.fromDay), it.untilDay?.let(LocalDate::ofEpochDay)) }
+                val changed = days.sorted().fold(kept) { pauses, day -> withDayPaused(pauses, day, paused) }
+                queries.deletePausesOf(planId)
+                changed.forEach { queries.savePause(planId, it.from.toEpochDay(), it.until?.toEpochDay()) }
             }
             _revision.update { it + 1 }
         }
@@ -396,7 +428,8 @@ class StudyPlanStore(
     // replaces the one made earlier, and one back to the mode before it leaves none); before it, it is the one the plan
     // begins with.
     private fun settleTracking(plan: StudyPlan): TrackingMode {
-        val initial = queries.selectMeta().executeAsList().firstOrNull { it.planId == plan.id }?.let { TrackingMode.of(it.tracking) } ?: TrackingMode.POSITIVE
+        val meta = queries.selectMeta().executeAsList().firstOrNull { it.planId == plan.id }
+        val initial = meta?.let { TrackingMode.of(it.tracking) } ?: TrackingMode.POSITIVE
         val changes = queries.selectTrackings().executeAsList().filter { it.planId == plan.id }
         if (plan.tracking == (changes.lastOrNull()?.let { TrackingMode.of(it.mode) } ?: initial)) return initial
         val day = today()

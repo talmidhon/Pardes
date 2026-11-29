@@ -288,4 +288,39 @@ class StudyPlanStoreTest {
             assertEquals(TrackingMode.FULL, plan.startTracking)
             assertEquals(emptyList(), plan.trackingChanges)
         }
+
+    @Test
+    fun `many days are reported at once, and the reports taken back at once`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            val days = (1L..4L).map { now.minusDays(it) }
+            store.setReports(id, days, DayReport.PARTIAL)
+            assertEquals(days.associateWith { DayReport.PARTIAL }, store.reportsOf(id))
+            store.setReports(id, days.take(2), DayReport.DONE)
+            assertEquals(2, store.reportsOf(id).count { it.value == DayReport.DONE })
+            store.setReports(id, days, null)
+            assertEquals(emptyMap(), store.reportsOf(id))
+        }
+
+    @Test
+    fun `a day is paused alone, in the middle of a longer pause too, and taken out again`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            val day = now.minusDays(5)
+            store.setDaysPaused(id, listOf(day, day.plusDays(1)), true)
+            assertEquals(listOf(PausePeriod(day, day.plusDays(2))), store.plans().single().pauses)
+            store.setDaysPaused(id, listOf(day), false)
+            assertEquals(listOf(PausePeriod(day.plusDays(1), day.plusDays(2))), store.plans().single().pauses)
+            // A pause from today on, open, is left open; one day of the past in it is taken out
+            store.pause(id, now)
+            store.setDaysPaused(id, listOf(now.plusDays(2)), false)
+            assertEquals(
+                listOf(
+                    PausePeriod(day.plusDays(1), day.plusDays(2)),
+                    PausePeriod(now, now.plusDays(2)),
+                    PausePeriod(now.plusDays(3), null),
+                ),
+                store.plans().single().pauses,
+            )
+        }
 }
