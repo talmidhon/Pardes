@@ -26,6 +26,7 @@ internal class PlanExtras(
     val customLinesField = TextFieldState(chunkOf(plan.unitName)?.lines?.toString().orEmpty())
     var tracking by mutableStateOf(plan.tracking)
     var dayChange by mutableStateOf(plan.dayChange)
+    var evolving by mutableStateOf(plan.evolving)
     var end by mutableStateOf(plan.end)
 
     /** The ids of the books of a category's plan, null until the category's books are read. */
@@ -50,6 +51,7 @@ internal class PlanExtras(
             description = descriptionField.text.toString().trim(),
             tracking = tracking,
             dayChange = dayChange,
+            evolving = evolving,
             end = end,
             startMinute = parseMinute(timeField.text.toString()) ?: plan.startMinute,
             books = books,

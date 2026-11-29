@@ -156,6 +156,19 @@ CREATE TABLE IF NOT EXISTS study_plan_day (
     dayChange INTEGER NOT NULL
 );
 
+-- A plan with no goal, which goes on each day from where it stopped the day before (a plan without a row has a goal, as it did),
+-- and the places the user stopped at: the units done by the end of a day, counted from where the plan starts.
+CREATE TABLE IF NOT EXISTS study_plan_evolving (
+    planId INTEGER PRIMARY KEY NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS study_plan_stop (
+    planId INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    unitsDone INTEGER NOT NULL,
+    PRIMARY KEY (planId, day)
+);
+
 selectMeta:
 SELECT * FROM study_plan_meta;
 
@@ -234,3 +247,24 @@ INSERT OR REPLACE INTO study_plan_day(planId, dayChange) VALUES (:planId, :dayCh
 
 deleteDayChange:
 DELETE FROM study_plan_day WHERE planId = :planId;
+
+selectEvolving:
+SELECT planId FROM study_plan_evolving;
+
+saveEvolving:
+INSERT OR IGNORE INTO study_plan_evolving(planId) VALUES (:planId);
+
+deleteEvolving:
+DELETE FROM study_plan_evolving WHERE planId = :planId;
+
+selectStopsOf:
+SELECT * FROM study_plan_stop WHERE planId = :planId;
+
+saveStop:
+INSERT OR REPLACE INTO study_plan_stop(planId, day, unitsDone) VALUES (:planId, :day, :unitsDone);
+
+deleteStop:
+DELETE FROM study_plan_stop WHERE planId = :planId AND day = :day;
+
+deleteStopsOf:
+DELETE FROM study_plan_stop WHERE planId = :planId;

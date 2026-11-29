@@ -25,7 +25,9 @@ internal data class CalendarDay(
 /**
  * What a plan's days are reckoned from: its [firstDay], the day it was ended on ([lastDay], null while it goes on), its goal
  * at the start and the changes after it, the days it was paused, and [studyDay], whether a day is one of its days of study
- * (its weekdays, not Yom Tov while it skips Shabbat).
+ * (its weekdays, not Yom Tov while it skips Shabbat). A plan that is [evolving] has no goal: each day's part goes on from where
+ * the plan stood at the end of the last day with a stop in [stops] (the units done by then, counted from where the plan starts),
+ * whatever came of the days between.
  */
 internal class PlanCalendar(
     val firstDay: LocalDate,
@@ -37,6 +39,8 @@ internal class PlanCalendar(
     private val pauses: List<PausePeriod>,
     private val studyDay: (LocalDate) -> Boolean,
     private val dayStart: (LocalDate) -> LocalDateTime = { it.atStartOfDay() },
+    private val stops: Map<LocalDate, Int> = emptyMap(),
+    private val evolving: Boolean = false,
 ) {
     private val goals = goalChanges.sortedBy { it.from }
 
@@ -76,7 +80,7 @@ internal class PlanCalendar(
         var slot: LocalDate? = null
         var day = firstDay
         while (day <= until) {
-            if (periodDays > 1) {
+            if (periodDays > 1 && !evolving) {
                 val start = periodStart(firstDay, day, periodDays)
                 // Entering a part: the one before it went by, unless it began paused
                 if (slot != null && start != slot) {
@@ -91,8 +95,11 @@ internal class PlanCalendar(
             val paused = pausedOn(day)
             val study = !paused && isUnpausedStudyDay(day)
             rows += CalendarDay(day, study, paused, goalOn(day), units, parts)
-            // A part a day goes by once its day has
-            if (periodDays <= 1 && study) {
+            // A part a day goes by once its day has; where an evolving plan stands is where its last stop was
+            if (evolving) {
+                stops[day]?.let { units = it.toLong().coerceAtLeast(0L) }
+                if (study) parts++
+            } else if (periodDays <= 1 && study) {
                 units += goalOn(day)
                 parts++
             }
@@ -108,22 +115,68 @@ internal class PlanCalendar(
     fun partsBefore(day: LocalDate): Int = days(day).lastOrNull()?.partsBefore ?: 0
 }
 
-/** [this] plan's calendar, its days of study in Israel or abroad ([inIsrael]), its days changing as [clock] says. */
+/**
+ * [this] plan's calendar, its days of study in Israel or abroad ([inIsrael]), its days changing as [clock] says; with the
+ * [stops] the user marked, by day, when the plan is [StudyPlan.evolving] (a day's part is then one unit, the one to go on from).
+ */
 internal fun StudyPlan.calendar(
     inIsrael: Boolean,
     clock: StudyClock = StudyClock.Midnight,
+    stops: Map<LocalDate, Int> = emptyMap(),
 ): PlanCalendar =
     PlanCalendar(
         firstDay = firstDay,
         lastDay = finished,
         startMinute = startMinute,
-        periodDays = periodDays,
-        startGoal = startGoal,
-        goalChanges = goalChanges,
+        periodDays = if (evolving) 1 else periodDays,
+        startGoal = if (evolving) 1 else startGoal,
+        goalChanges = if (evolving) emptyList() else goalChanges,
         pauses = pauses,
         studyDay = { isStudyDay(it, weekdays, inIsrael) },
         dayStart = clock::dayStart,
+        stops = stops,
+        evolving = evolving,
     )
+
+/**
+ * The units done when the user marks the unit [chosen] (counted from [startIndex]'s on, 0 for the first) as where they stopped,
+ * for a part that goes on from [unitsBefore] units done, in a range of [count] units: the units of the rounds already gone round
+ * (when the plan [restart]s) and the ones up to the unit chosen.
+ */
+internal fun unitsDoneAt(
+    chosen: Int,
+    count: Int,
+    startIndex: Int,
+    unitsBefore: Long,
+    restart: Boolean,
+): Long {
+    val rounds = if (restart && count > 0) (startIndex + unitsBefore) / count else 0L
+    return rounds * count + chosen + 1
+}
+
+/** The unit the plan had reached when [unitsDone] were done, counted from [startIndex], in a range of [count] units; null before any is done or past the end of a plan that does not [restart]. */
+internal fun stopIndex(
+    unitsDone: Int,
+    count: Int,
+    startIndex: Int,
+    restart: Boolean,
+): Int? {
+    if (unitsDone <= 0 || count <= 0) return null
+    val at = startIndex.toLong() + unitsDone - 1
+    return if (restart) (at % count).toInt() else at.takeIf { it < count }?.toInt()
+}
+
+/** The unit an evolving plan goes on from: the one after the last done, counted from [startIndex] in a range of [count]; null at the end of a plan that does not [restart]. */
+internal fun continueIndex(
+    count: Int,
+    startIndex: Int,
+    unitsBefore: Long,
+    restart: Boolean,
+): Int? {
+    if (count <= 0) return null
+    val at = startIndex.toLong() + unitsBefore
+    return if (restart) (at % count).toInt() else at.takeIf { it < count }?.toInt()
+}
 
 /**
  * [units] cut to the plan's range: from the unit it starts at ([start], found as [startIndexOf] does) through the one

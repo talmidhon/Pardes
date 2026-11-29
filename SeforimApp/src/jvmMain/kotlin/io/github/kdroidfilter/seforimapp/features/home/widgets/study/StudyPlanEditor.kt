@@ -81,6 +81,7 @@ import org.jetbrains.jewel.ui.component.TextField
 import seforimapp.seforimapp.generated.resources.Res
 import seforimapp.seforimapp.generated.resources.scope_base_books_label
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 // Pardes's own: the editor of a study plan (request 19 of docs/DESKTOP_STAGE2.md), as the approved mock-up has it —
 // the book, the depth of its table of contents studied by, where to start, how many a day, from which date, on which
@@ -149,7 +150,10 @@ internal fun StudyPlanEditor(
             fields.units(books, shownName, entries, shownLevel)
         }
     val startIndex = remember(units, fields.start) { startIndexOf(units, fields.start) }
-    val preview = rememberPreview(fields, plan, units, state)
+    val stops by produceState(emptyMap<LocalDate, Int>(), plan.id) {
+        value = if (plan.id != 0L) runSuspendCatching { store.stopsOf(plan.id) }.getOrNull().orEmpty() else emptyMap()
+    }
+    val preview = rememberPreview(fields, plan, units, state, stops)
 
     fun save() {
         val unit = units.getOrNull(startIndex) ?: return
@@ -403,6 +407,7 @@ private fun rememberPreview(
     plan: StudyPlan,
     units: List<StudyUnit>,
     state: HomeWidgetsState,
+    stops: Map<LocalDate, Int>,
 ): Pair<DayPart, List<StudyUnit>>? {
     val inIsrael = state.inIsrael
     val change = fields.extras.dayChange
@@ -419,6 +424,8 @@ private fun rememberPreview(
         fields.periodDays,
         inIsrael,
         change,
+        fields.extras.evolving,
+        stops,
     ) {
         if (units.isEmpty()) {
             null
@@ -434,11 +441,12 @@ private fun rememberPreview(
                     restart = fields.restart,
                     periodDays = fields.periodDays,
                     perDay = fields.perDay,
+                    evolving = fields.extras.evolving,
                     startGoal = if (began) plan.startGoal else fields.perDay,
                     goalChanges =
                         plan.goalChanges + listOfNotNull(GoalChange(today, fields.perDay).takeIf { began && fields.perDay != plan.perDay }),
                 )
-            val calendar = draft.calendar(inIsrael, clock)
+            val calendar = draft.calendar(inIsrael, clock, stops)
             val row = calendar.days(today).lastOrNull()
             val before = today < calendar.firstDay || today == calendar.firstDay && !calendar.startedBy(now)
             val part =
@@ -529,16 +537,19 @@ private fun BookRows(
         }
         // How much for how many days: a part a day, or for a few days or a week (request 64 of stage 3)
         val name = shownName ?: names.firstOrNull { it.one == fields.unitName } ?: shownLevel?.name
-        FormRow("הספק") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextField(fields.perDayField, Modifier.width(72.dp).testTag("study-per-day"))
-                Text(if (fields.perDay == 1) name?.one.orEmpty() else name?.many.orEmpty())
-                ListComboBox(
-                    items = PERIOD_DAYS.map(::periodLabel),
-                    selectedIndex = PERIOD_DAYS.indexOf(fields.periodDays).coerceAtLeast(0),
-                    onSelectedItemChange = { index -> fields.periodDays = PERIOD_DAYS[index] },
-                    modifier = Modifier.width(140.dp).testTag("study-period"),
-                )
+        // A plan that evolves has no goal: it goes on from where the user stopped
+        if (!fields.extras.evolving) {
+            FormRow("הספק") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextField(fields.perDayField, Modifier.width(72.dp).testTag("study-per-day"))
+                    Text(if (fields.perDay == 1) name?.one.orEmpty() else name?.many.orEmpty())
+                    ListComboBox(
+                        items = PERIOD_DAYS.map(::periodLabel),
+                        selectedIndex = PERIOD_DAYS.indexOf(fields.periodDays).coerceAtLeast(0),
+                        onSelectedItemChange = { index -> fields.periodDays = PERIOD_DAYS[index] },
+                        modifier = Modifier.width(140.dp).testTag("study-period"),
+                    )
+                }
             }
         }
     }
@@ -621,7 +632,7 @@ private fun ScheduleRows(
             )
         }
         // Pardes: the days of a part a day; a part for several days is learnt on any of them (request 64 of stage 3)
-        if (fields.periodDays <= 1) {
+        if (fields.periodDays <= 1 || fields.extras.evolving) {
             FormRow("בימים") {
                 Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

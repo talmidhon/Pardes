@@ -350,4 +350,56 @@ class StudyPlanStoreTest {
             store.save(tehillim.copy(id = id, perDay = 6))
             assertEquals(GoalChange(now, 6), store.plans().single().goalChanges.first())
         }
+
+    @Test
+    fun `an evolving plan is kept as such, and a plan with a goal stays one`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            assertEquals(false, store.plans().single().evolving)
+            store.save(tehillim.copy(id = id, evolving = true))
+            assertEquals(true, store.plans().single().evolving)
+            store.save(tehillim.copy(id = id))
+            assertEquals(false, store.plans().single().evolving)
+        }
+
+    @Test
+    fun `where a plan stopped is marked for the day, the day reported done, and taken back`() =
+        runBlocking {
+            val id = store.save(tehillim.copy(evolving = true))
+            val day = now.minusDays(1)
+            store.setStop(id, day, 6)
+            assertEquals(mapOf(day to 6), store.stopsOf(id))
+            assertEquals(DayReport.DONE, store.reportsOf(id)[day])
+            // Marked again the same day, it replaces the mark; the day stays done
+            store.setStop(id, day, 9)
+            assertEquals(mapOf(day to 9), store.stopsOf(id))
+            store.setStop(id, day, null)
+            assertEquals(emptyMap(), store.stopsOf(id))
+            assertEquals(DayReport.DONE, store.reportsOf(id)[day])
+        }
+
+    @Test
+    fun `a day reported partly stays so when a stop is marked, one reported as not done becomes done`() =
+        runBlocking {
+            val id = store.save(tehillim.copy(evolving = true))
+            val partly = now.minusDays(2)
+            val missed = now.minusDays(3)
+            store.setReport(id, partly, DayReport.PARTIAL)
+            store.setReport(id, missed, DayReport.NOT_DONE)
+            store.setStop(id, partly, 3)
+            store.setStop(id, missed, 2)
+            assertEquals(DayReport.PARTIAL, store.reportsOf(id)[partly])
+            assertEquals(DayReport.DONE, store.reportsOf(id)[missed])
+        }
+
+    @Test
+    fun `a plan deleted takes its stops and its evolving mark with it`() =
+        runBlocking {
+            val id = store.save(tehillim.copy(evolving = true))
+            store.setStop(id, now, 4)
+            store.delete(id)
+            assertEquals(emptyMap(), store.stopsOf(id))
+            val again = store.save(tehillim)
+            assertEquals(false, store.plans().single { it.id == again }.evolving)
+        }
 }

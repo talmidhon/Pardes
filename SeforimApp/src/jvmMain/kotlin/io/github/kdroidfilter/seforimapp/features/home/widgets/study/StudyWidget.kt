@@ -105,6 +105,8 @@ internal data class ShownPlan(
     val stats: StudyStats? = null,
     val day: LocalDate? = null,
     val isToday: Boolean = true,
+    val stops: Map<LocalDate, Int> = emptyMap(),
+    val unitsBefore: Long = 0,
 )
 
 /** [plan]'s book in this library: by its id while it has the same title, else by its title. */
@@ -169,6 +171,7 @@ internal suspend fun SeforimRepository.shownPlan(
     reports: Map<LocalDate, DayReport> = emptyMap(),
     now: LocalDateTime = LocalDateTime.now(),
     clock: StudyClock = StudyClock.Midnight,
+    stops: Map<LocalDate, Int> = emptyMap(),
 ): ShownPlan {
     val missing = ShownPlan(plan, null, UnitName("יחידה", "יחידות"), emptyList(), DayPart.Finished, found = false)
     val book: Book?
@@ -191,7 +194,7 @@ internal suspend fun SeforimRepository.shownPlan(
                 ?: unitNameOf(entries.filter { it.level == plan.level }.map { it.text })
     }
 
-    val calendar = plan.calendar(inIsrael, clock)
+    val calendar = plan.calendar(inIsrael, clock, stops)
     val (range, startIndex) = planRange(units, plan.start, plan.end)
     // The Home shows the civil date of today until another is picked; for the plan, today is its own day (sunset, first light)
     val today = clock.dayAt(now)
@@ -223,6 +226,8 @@ internal suspend fun SeforimRepository.shownPlan(
         report = reports[markDay(plan, shownDay)],
         day = shownDay,
         isToday = shownDay == today,
+        stops = stops,
+        unitsBefore = unitsBefore,
         history = history,
         stats = statsOf(history),
     )
@@ -252,6 +257,11 @@ internal suspend fun SeforimRepository.linesOf(
 private val editing = WeakHashMap<HomeWidgetsState, MutableState<StudyPlan?>>()
 
 internal val HomeWidgetsState.editedPlan: MutableState<StudyPlan?> get() = editing.getOrPut(this) { mutableStateOf(null) }
+
+// The evolving plan whose stop is being marked from each Home (a window's), as the edited one is
+private val stopping = WeakHashMap<HomeWidgetsState, MutableState<ShownPlan?>>()
+
+internal val HomeWidgetsState.stoppedPlan: MutableState<ShownPlan?> get() = stopping.getOrPut(this) { mutableStateOf(null) }
 
 // The plan whose history is open from each Home (a window's), as the edited one is
 private val viewing = WeakHashMap<HomeWidgetsState, MutableState<StudyPlan?>>()
@@ -301,7 +311,8 @@ internal object StudyWidget : HomeWidget {
                 runSuspendCatching {
                     store.plans().map {
                         val now = state.studyNow(it.dayChange)
-                        graph.repository.shownPlan(it, day, inIsrael, store.reportsOf(it.id), now, state.studyClock(it.dayChange))
+                        val clock = state.studyClock(it.dayChange)
+                        graph.repository.shownPlan(it, day, inIsrael, store.reportsOf(it.id), now, clock, store.stopsOf(it.id))
                     }
                 }.getOrNull() ?: emptyList()
         }
@@ -319,6 +330,7 @@ internal object StudyWidget : HomeWidget {
             onDone = { plan, checked -> scope.launch { store.setDone(plan.id, markDay(plan, dayOf(plan)), checked) } },
             onReport = { plan, report -> scope.launch { store.setReport(plan.id, markDay(plan, dayOf(plan)), report) } },
             onHistory = { state.viewedPlan.value = it },
+            onStop = { state.stoppedPlan.value = it },
             onOpen = { plan ->
                 val part = plan.held
                 if (plan.found && part != null) {
@@ -355,6 +367,8 @@ internal object StudyWidget : HomeWidget {
         edited?.let { plan -> StudyPlanEditor(plan, state, onClose = { state.editedPlan.value = null }) }
         val viewed by state.viewedPlan
         viewed?.let { plan -> StudyHistoryWindow(plan, state, onClose = { state.viewedPlan.value = null }) }
+        val stopped by state.stoppedPlan
+        stopped?.let { plan -> StudyStopWindow(plan, onClose = { state.stoppedPlan.value = null }) }
     }
 }
 
@@ -371,6 +385,7 @@ internal fun StudyCard(
     modifier: Modifier = Modifier,
     onReport: (StudyPlan, DayReport?) -> Unit = { _, _ -> },
     onHistory: (StudyPlan) -> Unit = {},
+    onStop: (ShownPlan) -> Unit = {},
 ) {
     val accent = rememberAccentColor(JewelTheme.isDark)
     val info = JewelTheme.globalColors.text.info
@@ -392,7 +407,7 @@ internal fun StudyCard(
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 plans.forEach { plan ->
-                    PlanRow(plan, plan.plan.id in done, today && plan.isToday, accent, onDone, onOpen, onEdit, onReport, onHistory)
+                    PlanRow(plan, plan.plan.id in done, today && plan.isToday, accent, onDone, onOpen, onEdit, onReport, onHistory, onStop)
                 }
             }
             HoverBox(onClick = onNew, modifier = Modifier.testTag("study-new-plan")) {
@@ -420,6 +435,7 @@ private fun PlanRow(
     onEdit: (StudyPlan) -> Unit,
     onReport: (StudyPlan, DayReport?) -> Unit,
     onHistory: (StudyPlan) -> Unit,
+    onStop: (ShownPlan) -> Unit,
 ) {
     val info = JewelTheme.globalColors.text.info
     val part = plan.part
@@ -475,6 +491,15 @@ private fun PlanRow(
             }
         }
         ReportChips(plan, accent, onReport)
+        // Where an evolving plan's day stopped: the next day goes on from there
+        if (plan.plan.evolving && part is DayPart.Part) {
+            IconButton(
+                onClick = { onStop(plan) },
+                modifier = Modifier.size(24.dp).alpha(if (hovered) 1f else 0f).testTag("study-stop-${plan.plan.id}"),
+            ) {
+                Icon(AllIconsKeys.Actions.Checked, contentDescription = "סמן איפה עצרת", tint = info)
+            }
+        }
         // The history's way, small and shown on hover as the edit button is
         if (plan.history.isNotEmpty()) {
             IconButton(
@@ -496,7 +521,7 @@ private fun PlanRow(
 /** What the day holds: its part by headings, or why there is none. */
 private fun partText(plan: ShownPlan): String =
     when (val part = plan.part) {
-        is DayPart.Part -> partLabel(part.indexes.map { plan.units[it] })
+        is DayPart.Part -> partLabel(part.indexes.map { plan.units[it] }).let { if (plan.plan.evolving) "המשך מ־$it" else it }
         DayPart.Rest -> if (plan.plan.state == PlanState.FINISHED) "התוכנית הסתיימה" else "אין לימוד היום"
         DayPart.Paused -> "התוכנית מושהית"
         DayPart.NotYet -> "מתחילים ב־${plan.plan.startDay.dayOfMonth}.${plan.plan.startDay.monthValue}"
@@ -517,7 +542,8 @@ private fun metaText(
 ): String {
     val daily = plan.plan.periodDays <= 1
     val days = weekdaysLabel(plan.plan.weekdays).takeIf { daily }
-    val pace = listOfNotNull(perPeriodLabel(plan.plan.perDay, plan.name, plan.plan.periodDays), days).joinToString(", ")
+    val amount = if (plan.plan.evolving) "מתפתח, בלי הגבלה" else perPeriodLabel(plan.plan.perDay, plan.name, plan.plan.periodDays)
+    val pace = listOfNotNull(amount, days).joinToString(", ")
     val part = plan.part as? DayPart.Part ?: return pace
     val which =
         when (plan.plan.periodDays) {

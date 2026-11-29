@@ -178,6 +178,78 @@ class StudyScheduleTest {
         assertEquals(listOf(3, 4, 5), indexes(part(skipped, first.plusDays(14))))
     }
 
+    // The part of an evolving plan on [day], by the stops marked: its calendar and where the part goes on from
+    private fun evolvingPart(
+        plan: StudyPlan,
+        stops: Map<LocalDate, Int>,
+        day: LocalDate,
+        count: Int = 100,
+    ): DayPart {
+        val calendar = plan.calendar(inIsrael = true, stops = stops)
+        return dayPartFrom(
+            startIndex = 0,
+            count = count,
+            perDay = calendar.goalOn(day),
+            restart = plan.restart,
+            unitsBefore = calendar.unitsBefore(day),
+            day = calendar.partsBefore(day) + 1,
+            studyDay = calendar.isStudyDay(day),
+        )
+    }
+
+    @Test
+    fun `an evolving plan goes on each day from where the last stop was, with no goal`() {
+        val evolving = plan(perDay = 9) { copy(evolving = true) }
+        // Before any stop, from the start: one unit, the one to go on from, whatever the goal the plan kept
+        assertEquals(listOf(0), indexes(evolvingPart(evolving, emptyMap(), first)))
+        val stops = mapOf(first to 4, first.plusDays(2) to 7)
+        // The 4 units done on the first day: the next goes on from the unit 4
+        assertEquals(listOf(4), indexes(evolvingPart(evolving, stops, first.plusDays(1))))
+        // A day with no stop leaves where the plan stands; the stop of the third day moves it on
+        assertEquals(listOf(4), indexes(evolvingPart(evolving, stops, first.plusDays(2))))
+        assertEquals(listOf(7), indexes(evolvingPart(evolving, stops, first.plusDays(3))))
+        // A stop is counted from the day after it, not on its own day
+        assertEquals(listOf(0), indexes(evolvingPart(evolving, stops, first)))
+    }
+
+    @Test
+    fun `an evolving plan with no stop goes on from where it was after a day it did not study`() {
+        val evolving = plan { copy(evolving = true, weekdays = setOf(java.time.DayOfWeek.SUNDAY)) }
+        // The first, 2026-11-01, is a Sunday; the days between are days without study, and the plan does not move
+        assertEquals(DayPart.Rest, evolvingPart(evolving, mapOf(first to 3), first.plusDays(1)))
+        assertEquals(listOf(3), indexes(evolvingPart(evolving, mapOf(first to 3), first.plusDays(7))))
+    }
+
+    @Test
+    fun `an evolving plan that restarts goes round, and the units done are counted by the rounds`() {
+        val evolving = plan(restart = true) { copy(evolving = true) }
+        // Ten units; 12 done is the second unit of the second round
+        assertEquals(listOf(2), indexes(evolvingPart(evolving, mapOf(first to 12), first.plusDays(1), count = 10)))
+        assertEquals(12L, unitsDoneAt(chosen = 1, count = 10, startIndex = 0, unitsBefore = 10L, restart = true))
+        assertEquals(2L, unitsDoneAt(chosen = 1, count = 10, startIndex = 0, unitsBefore = 3L, restart = true))
+        assertEquals(12L, unitsDoneAt(chosen = 11, count = 10, startIndex = 0, unitsBefore = 3L, restart = false))
+        assertEquals(2, continueIndex(count = 10, startIndex = 0, unitsBefore = 12, restart = true))
+        assertEquals(null, continueIndex(count = 10, startIndex = 0, unitsBefore = 10, restart = false))
+        assertEquals(4, continueIndex(count = 10, startIndex = 3, unitsBefore = 1, restart = false))
+    }
+
+    @Test
+    fun `the unit a stop was at is read from the units done, by the rounds`() {
+        assertEquals(null, stopIndex(unitsDone = 0, count = 10, startIndex = 0, restart = true))
+        assertEquals(3, stopIndex(unitsDone = 4, count = 10, startIndex = 0, restart = false))
+        assertEquals(5, stopIndex(unitsDone = 3, count = 10, startIndex = 3, restart = false))
+        assertEquals(null, stopIndex(unitsDone = 11, count = 10, startIndex = 0, restart = false))
+        assertEquals(0, stopIndex(unitsDone = 11, count = 10, startIndex = 0, restart = true))
+    }
+
+    @Test
+    fun `a plan with a goal is reckoned as before, even with stops marked`() {
+        val fixed = plan(perDay = 2)
+        assertEquals(listOf(2, 3), indexes(part(fixed, first.plusDays(1))))
+        val calendar = fixed.calendar(inIsrael = true, stops = mapOf(first to 50))
+        assertEquals(2L, calendar.unitsBefore(first.plusDays(1)))
+    }
+
     // A sun that sets at 16:40 and whose light comes at 05:10, every day
     private val sun =
         object : SunTimes {

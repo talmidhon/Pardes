@@ -33,7 +33,9 @@ import java.time.LocalDate
  * goal it began with, [perDay] being the one now, and [goalChanges], the goals after the first; [pauses]; and the day
  * the user ended it ([finished]).
  *
- * The [dayChange] says when the plan's day changes: at midnight, as it always did, at sunset or at first light.
+ * The [dayChange] says when the plan's day changes: at midnight, as it always did, at sunset or at first light. A plan that is
+ * [evolving] has no goal: each day it goes on from where it stopped the day before, as far as the user goes, and where the
+ * user stopped is marked ([StudyPlanStore.setStop]).
  *
  * A change of the [tracking] holds from the day it is made, as a goal's does: [startTracking] is the mode the plan began
  * with, [tracking] the one now, and [trackingChanges] the modes after the first, so that the days before keep their reading.
@@ -68,6 +70,7 @@ data class StudyPlan(
     val pauses: List<PausePeriod> = emptyList(),
     val finished: LocalDate? = null,
     val dayChange: DayChange = DayChange.MIDNIGHT,
+    val evolving: Boolean = false,
 ) {
     /** The first day of study: [startDay], or the day after it once the start was put off. */
     val firstDay: LocalDate get() = startDay.plusDays(postponedDays.toLong())
@@ -124,6 +127,7 @@ class StudyPlanStore(
             val books = queries.selectBooks().executeAsList().groupBy { it.planId }
             val trackings = queries.selectTrackings().executeAsList().groupBy { it.planId }
             val dayChanges = queries.selectDayChanges().executeAsList().associate { it.planId to DayChange.of(it.dayChange) }
+            val evolving = queries.selectEvolving().executeAsList().toSet()
             queries.selectAll().executeAsList().map { row ->
                 val plan = row.toPlan()
                 val withMore =
@@ -149,6 +153,7 @@ class StudyPlanStore(
                             },
                         books = books[row.id].orEmpty().map { PlanBookRef(it.bookId, it.bookTitle) },
                         dayChange = dayChanges[row.id] ?: DayChange.MIDNIGHT,
+                        evolving = row.id in evolving,
                     ).withMeta(meta[row.id])
                     .withTrackings(
                         trackings[row.id].orEmpty().map { TrackingChange(LocalDate.ofEpochDay(it.fromDay), TrackingMode.of(it.mode)) },
@@ -229,6 +234,8 @@ class StudyPlanStore(
                 queries.deleteGoalsOf(id)
                 queries.deleteTrackingsOf(id)
                 queries.deleteDayChange(id)
+                queries.deleteEvolving(id)
+                queries.deleteStopsOf(id)
                 queries.deletePausesOf(id)
                 queries.deleteBooksOf(id)
                 queries.deleteMeta(id)
@@ -304,6 +311,37 @@ class StudyPlanStore(
                     queries.unmarkDone(planId, day.toEpochDay())
                     queries.deleteReport(planId, day.toEpochDay())
                     if (report != null) queries.saveReport(planId, day.toEpochDay(), report.code)
+                }
+            }
+            _revision.update { it + 1 }
+        }
+
+    /** Where plan [planId] stopped, by day: the units done by the end of each, counted from where the plan starts. */
+    suspend fun stopsOf(planId: Long): Map<LocalDate, Int> =
+        withContext(Dispatchers.IO) {
+            queries.selectStopsOf(planId).executeAsList().associate { LocalDate.ofEpochDay(it.day) to it.unitsDone.toInt() }
+        }
+
+    /**
+     * Marks that plan [planId] had done [unitsDone] units by the end of [day], or with null takes the mark back. The day is then
+     * reported done, unless it was reported partly: going on is what the mark says, and the day has to be done to go on.
+     */
+    suspend fun setStop(
+        planId: Long,
+        day: LocalDate,
+        unitsDone: Int?,
+    ): Unit =
+        withContext(Dispatchers.IO) {
+            queries.transaction {
+                if (unitsDone == null) {
+                    queries.deleteStop(planId, day.toEpochDay())
+                } else {
+                    queries.saveStop(planId, day.toEpochDay(), unitsDone.toLong())
+                    val reported = queries.selectReportsOf(planId).executeAsList().firstOrNull { it.day == day.toEpochDay() }
+                    if (reported?.status != DayReport.PARTIAL.code) {
+                        queries.unmarkDone(planId, day.toEpochDay())
+                        queries.saveReport(planId, day.toEpochDay(), DayReport.DONE.code)
+                    }
                 }
             }
             _revision.update { it + 1 }
@@ -398,6 +436,7 @@ class StudyPlanStore(
     ) {
         saveMeta(id, plan)
         if (plan.dayChange == DayChange.MIDNIGHT) queries.deleteDayChange(id) else queries.saveDayChange(id, plan.dayChange.code)
+        if (plan.evolving) queries.saveEvolving(id) else queries.deleteEvolving(id)
         queries.deleteBooksOf(id)
         plan.books.forEachIndexed { position, book -> queries.saveBook(id, position.toLong(), book.id, book.title) }
     }

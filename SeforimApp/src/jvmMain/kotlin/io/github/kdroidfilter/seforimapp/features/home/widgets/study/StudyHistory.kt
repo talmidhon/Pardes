@@ -78,7 +78,8 @@ internal fun StudyHistoryWindow(
             runSuspendCatching {
                 store.plans().firstOrNull { it.id == plan.id }?.let {
                     val now = state.studyNow(it.dayChange)
-                    graph.repository.shownPlan(it, now.toLocalDate(), inIsrael, store.reportsOf(it.id), now, state.studyClock(it.dayChange))
+                    val clock = state.studyClock(it.dayChange)
+                    graph.repository.shownPlan(it, now.toLocalDate(), inIsrael, store.reportsOf(it.id), now, clock, store.stopsOf(it.id))
                 }
             }.getOrNull()
     }
@@ -293,7 +294,11 @@ private fun partOfRow(
 ): String? {
     val day = row.calendar
     val part = dayPartFrom(plan.startIndex, plan.units.size, day.goal, plan.plan.restart, day.unitsBefore, day.partsBefore + 1, true)
-    return (part as? DayPart.Part)?.let { partLabel(it.indexes.map { index -> plan.units[index] }) }?.takeIf { row.calendar.studyDay }
+    val label = (part as? DayPart.Part)?.let { partLabel(it.indexes.map { index -> plan.units[index] }) }?.takeIf { row.calendar.studyDay }
+    if (!plan.plan.evolving || label == null) return label
+    // An evolving plan's day goes on from a unit, as far as the user marked where they stopped
+    val stop = plan.stops[row.day]?.let { stopIndex(it, plan.units.size, plan.startIndex, plan.plan.restart) }?.let { plan.units[it] }
+    return "מ־$label" + (stop?.let { " עד ${partLabel(listOf(it))}" } ?: "")
 }
 
 /** What a day was, in a word. */

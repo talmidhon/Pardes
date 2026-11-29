@@ -132,6 +132,21 @@ internal fun CustomUnitRows(
 /** How the days of the plan are reported, and the minute it starts at on its first day. */
 @Composable
 internal fun TrackingRows(extras: PlanExtras) {
+    FormRow("אופן הלימוד") {
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Choice("כמות קבועה", !extras.evolving) { extras.evolving = false }
+                Choice("מתפתח", extras.evolving) { extras.evolving = true }
+            }
+            Hint(
+                if (extras.evolving) {
+                    "בכל יום לומדים, בלי הגבלת כמות; מסמנים איפה עצרת, ולמחרת ממשיכים משם"
+                } else {
+                    "כל יום חלק קבוע, לפי ההספק שנבחר"
+                },
+            )
+        }
+    }
     FormRow("מעקב") {
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
