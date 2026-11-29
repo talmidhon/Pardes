@@ -32,6 +32,9 @@ import java.time.LocalDate
  * minute of its first day it starts at, and [postponedDays], the day its start was put off by (once); [startGoal], the
  * goal it began with, [perDay] being the one now, and [goalChanges], the goals after the first; [pauses]; and the day
  * the user ended it ([finished]).
+ *
+ * A change of the [tracking] holds from the day it is made, as a goal's does: [startTracking] is the mode the plan began
+ * with, [tracking] the one now, and [trackingChanges] the modes after the first, so that the days before keep their reading.
  */
 @Immutable
 data class StudyPlan(
@@ -52,6 +55,8 @@ data class StudyPlan(
     val name: String = "",
     val description: String = "",
     val tracking: TrackingMode = TrackingMode.POSITIVE,
+    val startTracking: TrackingMode = tracking,
+    val trackingChanges: List<TrackingChange> = emptyList(),
     val end: List<String> = emptyList(),
     val books: List<PlanBookRef> = emptyList(),
     val startMinute: Int = 0,
@@ -63,6 +68,9 @@ data class StudyPlan(
 ) {
     /** The first day of study: [startDay], or the day after it once the start was put off. */
     val firstDay: LocalDate get() = startDay.plusDays(postponedDays.toLong())
+
+    /** The tracking mode that was in force on [day]. */
+    fun trackingOn(day: LocalDate): TrackingMode = trackingOn(startTracking, trackingChanges, day)
 
     /** Where the plan stands: ended by the user, paused now, or going on. */
     val state: PlanState
@@ -111,6 +119,7 @@ class StudyPlanStore(
             val goals = queries.selectGoals().executeAsList().groupBy { it.planId }
             val pauses = queries.selectPauses().executeAsList().groupBy { it.planId }
             val books = queries.selectBooks().executeAsList().groupBy { it.planId }
+            val trackings = queries.selectTrackings().executeAsList().groupBy { it.planId }
             queries.selectAll().executeAsList().map { row ->
                 val plan = row.toPlan()
                 val withMore =
@@ -136,6 +145,7 @@ class StudyPlanStore(
                             },
                         books = books[row.id].orEmpty().map { PlanBookRef(it.bookId, it.bookTitle) },
                     ).withMeta(meta[row.id])
+                    .withTrackings(trackings[row.id].orEmpty().map { TrackingChange(LocalDate.ofEpochDay(it.fromDay), TrackingMode.of(it.mode)) })
             }
         }
 
@@ -159,7 +169,7 @@ class StudyPlanStore(
                         )
                         queries.lastInsertId().executeAsOne().also {
                             saveMore(it, plan)
-                            saveExtras(it, plan)
+                            saveExtras(it, plan.copy(startTracking = plan.tracking))
                         }
                     } else {
                         val goal = settleGoal(plan)
@@ -176,7 +186,7 @@ class StudyPlanStore(
                             id = plan.id,
                         )
                         saveMore(plan.id, plan)
-                        saveExtras(plan.id, plan)
+                        saveExtras(plan.id, plan.copy(startTracking = settleTracking(plan)))
                         plan.id
                     }
                 }
@@ -203,6 +213,7 @@ class StudyPlanStore(
                 queries.deleteDoneOf(id)
                 queries.deleteReportsOf(id)
                 queries.deleteGoalsOf(id)
+                queries.deleteTrackingsOf(id)
                 queries.deletePausesOf(id)
                 queries.deleteBooksOf(id)
                 queries.deleteMeta(id)
@@ -357,7 +368,7 @@ class StudyPlanStore(
                 name = plan.name,
                 description = plan.description,
                 finishedDay = plan.finished?.toEpochDay() ?: NOT_FINISHED,
-                tracking = plan.tracking.code,
+                tracking = plan.startTracking.code,
                 endPath = plan.end.joined(),
                 startMinute = plan.startMinute.toLong(),
                 postponedDays = plan.postponedDays.toLong(),
@@ -378,6 +389,25 @@ class StudyPlanStore(
         }
         queries.saveGoal(plan.id, day.toEpochDay(), plan.perDay.toLong())
         return row.perDay
+    }
+
+    // [plan]'s tracking mode as study_plan_meta keeps it: the one the plan began with. A mode changed once the plan has
+    // begun becomes a change from today, which leaves the days before it read as they were (a change of the same day
+    // replaces the one made earlier, and one back to the mode before it leaves none); before it, it is the one the plan
+    // begins with.
+    private fun settleTracking(plan: StudyPlan): TrackingMode {
+        val initial = queries.selectMeta().executeAsList().firstOrNull { it.planId == plan.id }?.let { TrackingMode.of(it.tracking) } ?: TrackingMode.POSITIVE
+        val changes = queries.selectTrackings().executeAsList().filter { it.planId == plan.id }
+        if (plan.tracking == (changes.lastOrNull()?.let { TrackingMode.of(it.mode) } ?: initial)) return initial
+        val day = today()
+        queries.deleteTrackingsOf(plan.id)
+        if (day < plan.firstDay) return plan.tracking
+        val kept = changes.filter { it.fromDay < day.toEpochDay() }
+        kept.forEach { queries.saveTracking(plan.id, it.fromDay, it.mode) }
+        if (plan.tracking != (kept.lastOrNull()?.let { TrackingMode.of(it.mode) } ?: initial)) {
+            queries.saveTracking(plan.id, day.toEpochDay(), plan.tracking.code)
+        }
+        return initial
     }
 
     // A plan's meta as it is (a plain one when it has none), changed by [change], and kept
@@ -421,7 +451,7 @@ private fun Study_plan.toPlan(): StudyPlan =
 private const val NOT_FINISHED = -1L
 
 private fun StudyPlan.hasPlainMeta(): Boolean =
-    name.isEmpty() && description.isEmpty() && finished == null && tracking == TrackingMode.POSITIVE && end.isEmpty() &&
+    name.isEmpty() && description.isEmpty() && finished == null && startTracking == TrackingMode.POSITIVE && end.isEmpty() &&
         startMinute == 0 && postponedDays == 0
 
 private fun StudyPlan.withMeta(meta: Study_plan_meta?): StudyPlan =
@@ -433,6 +463,7 @@ private fun StudyPlan.withMeta(meta: Study_plan_meta?): StudyPlan =
             description = meta.description,
             finished = meta.finishedDay.takeIf { it != NOT_FINISHED }?.let(LocalDate::ofEpochDay),
             tracking = TrackingMode.of(meta.tracking),
+            startTracking = TrackingMode.of(meta.tracking),
             end = meta.endPath.parts(),
             startMinute = meta.startMinute.toInt().coerceIn(0, MINUTES_IN_DAY - 1),
             postponedDays = meta.postponedDays.toInt().coerceIn(0, 1),
@@ -440,3 +471,7 @@ private fun StudyPlan.withMeta(meta: Study_plan_meta?): StudyPlan =
     }
 
 private const val MINUTES_IN_DAY = 24 * 60
+
+// The modes after the first: the one now is the last of them, the one the plan began with the meta row's
+private fun StudyPlan.withTrackings(changes: List<TrackingChange>): StudyPlan =
+    if (changes.isEmpty()) this else copy(trackingChanges = changes, tracking = changes.last().mode)

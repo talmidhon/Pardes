@@ -141,6 +141,15 @@ CREATE TABLE IF NOT EXISTS study_plan_book (
     PRIMARY KEY (planId, position)
 );
 
+-- The modes a plan's days were reported by after the first (study_plan_meta.tracking): from which day each holds, so that
+-- a change leaves the days before it read as they were. A plan without a row is read by its one mode throughout.
+CREATE TABLE IF NOT EXISTS study_plan_tracking (
+    planId INTEGER NOT NULL,
+    fromDay INTEGER NOT NULL,
+    mode INTEGER NOT NULL,
+    PRIMARY KEY (planId, fromDay)
+);
+
 selectMeta:
 SELECT * FROM study_plan_meta;
 
@@ -198,3 +207,12 @@ INSERT OR REPLACE INTO study_plan_book(planId, position, bookId, bookTitle) VALU
 
 deleteBooksOf:
 DELETE FROM study_plan_book WHERE planId = :planId;
+
+selectTrackings:
+SELECT * FROM study_plan_tracking ORDER BY planId, fromDay;
+
+saveTracking:
+INSERT OR REPLACE INTO study_plan_tracking(planId, fromDay, mode) VALUES (:planId, :fromDay, :mode);
+
+deleteTrackingsOf:
+DELETE FROM study_plan_tracking WHERE planId = :planId;

@@ -115,4 +115,24 @@ class StudyTrackingTest {
         assertNull(DayReport.of(99))
         assertEquals(DayReport.PARTIAL, DayReport.of(2))
     }
+
+    @Test
+    fun `the mode in force on a day is the last change from that day or before it`() {
+        val changes = listOf(TrackingChange(today.minusDays(5), TrackingMode.FULL), TrackingChange(today.minusDays(1), TrackingMode.NEGATIVE))
+        assertEquals(TrackingMode.POSITIVE, trackingOn(TrackingMode.POSITIVE, changes, today.minusDays(6)))
+        assertEquals(TrackingMode.FULL, trackingOn(TrackingMode.POSITIVE, changes, today.minusDays(5)))
+        assertEquals(TrackingMode.FULL, trackingOn(TrackingMode.POSITIVE, changes, today.minusDays(2)))
+        assertEquals(TrackingMode.NEGATIVE, trackingOn(TrackingMode.POSITIVE, changes, today))
+        assertEquals(TrackingMode.POSITIVE, trackingOn(TrackingMode.POSITIVE, emptyList(), today))
+    }
+
+    @Test
+    fun `a filter lists the days of its kind, and missing is the days not done or not reported`() {
+        fun listed(filter: HistoryFilter) = DayOutcome.entries.filter { filter.matches(it) }
+        assertEquals(DayOutcome.entries, listed(HistoryFilter.ALL))
+        assertEquals(listOf(DayOutcome.DONE), listed(HistoryFilter.DONE))
+        assertEquals(listOf(DayOutcome.PARTIAL), listed(HistoryFilter.PARTIAL))
+        assertEquals(listOf(DayOutcome.MISSED), listed(HistoryFilter.NOT_DONE))
+        assertEquals(listOf(DayOutcome.MISSED, DayOutcome.UNREPORTED), listed(HistoryFilter.MISSING))
+    }
 }

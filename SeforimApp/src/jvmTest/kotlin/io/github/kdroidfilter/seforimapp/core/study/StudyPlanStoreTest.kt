@@ -258,4 +258,34 @@ class StudyPlanStoreTest {
             assertEquals(0, queries.selectPauses().executeAsList().size + queries.selectBooks().executeAsList().size)
             assertEquals(emptyMap(), store.reportsOf(id))
         }
+
+    @Test
+    fun `a tracking mode changed once the plan began is a change from today and the mode it began with stays`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            store.save(tehillim.copy(id = id, tracking = TrackingMode.NEGATIVE))
+            val plan = store.plans().single()
+            assertEquals(TrackingMode.NEGATIVE, plan.tracking)
+            assertEquals(TrackingMode.POSITIVE, plan.startTracking)
+            assertEquals(listOf(TrackingChange(now, TrackingMode.NEGATIVE)), plan.trackingChanges)
+            assertEquals(TrackingMode.POSITIVE, plan.trackingOn(now.minusDays(1)))
+
+            // Changed again the same day, it replaces that change; back to the mode before it, it leaves none
+            store.save(plan.copy(tracking = TrackingMode.FULL))
+            assertEquals(listOf(TrackingChange(now, TrackingMode.FULL)), store.plans().single().trackingChanges)
+            store.save(store.plans().single().copy(tracking = TrackingMode.POSITIVE))
+            val back = store.plans().single()
+            assertEquals(emptyList(), back.trackingChanges)
+            assertEquals(TrackingMode.POSITIVE, back.tracking)
+        }
+
+    @Test
+    fun `a tracking mode changed before the plan began is the mode it begins with`() =
+        runBlocking {
+            val id = store.save(tehillim.copy(startDay = now.plusDays(3)))
+            store.save(tehillim.copy(id = id, startDay = now.plusDays(3), tracking = TrackingMode.FULL))
+            val plan = store.plans().single()
+            assertEquals(TrackingMode.FULL, plan.startTracking)
+            assertEquals(emptyList(), plan.trackingChanges)
+        }
 }

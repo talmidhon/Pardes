@@ -1,35 +1,50 @@
 package io.github.kdroidfilter.seforimapp.features.home.widgets.study
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.kdroidfilter.kosherkotlin.hebrewcalendar.JewishCalendar
 import io.github.kdroidfilter.seforimapp.core.coroutines.runSuspendCatching
 import io.github.kdroidfilter.seforimapp.core.study.DayOutcome
 import io.github.kdroidfilter.seforimapp.core.study.DayReport
+import io.github.kdroidfilter.seforimapp.core.study.HistoryFilter
 import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.StudyStats
 import io.github.kdroidfilter.seforimapp.core.study.TrackingMode
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsState
+import io.github.kdroidfilter.seforimapp.features.home.widgets.luach.hebrewFormatter
 import io.github.kdroidfilter.seforimapp.features.home.widgets.rememberAccentColor
 import io.github.kdroidfilter.seforimapp.framework.di.LocalAppGraph
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toKotlinLocalDate
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.Orientation
 import org.jetbrains.jewel.ui.component.Divider
@@ -37,7 +52,8 @@ import org.jetbrains.jewel.ui.component.Text
 import java.time.LocalDate
 
 // Pardes (the daily portion's upgrade): a plan's history, day by day, with what was reported for each day, which can be
-// corrected, and the statistics the days add up to. In the window the editor's is (EditorWindow).
+// corrected, and the statistics the days add up to. In the window the editor's is (EditorWindow). The days are dated as
+// the luach dates them, and listed one to a line, all of them or those of one kind (HistoryFilter).
 
 /** [plan]'s history in a window of its own, [onClose] closing it. The plan is read again as it is now, as it changes. */
 @Composable
@@ -59,6 +75,7 @@ internal fun StudyHistoryWindow(
             }.getOrNull()
     }
     val scope = rememberCoroutineScope()
+    var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     EditorWindow(onClose, title = "היסטוריית ביצוע") {
         val current = shown
         if (current == null) {
@@ -66,14 +83,22 @@ internal fun StudyHistoryWindow(
             return@EditorWindow
         }
         Text(current.plan.name.ifEmpty { current.plan.bookTitle }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text(trackingLabel(current.plan.tracking), fontSize = 12.sp, color = JewelTheme.globalColors.text.info)
-        Spacer(Modifier.height(8.dp))
+        val changed = if (current.plan.trackingChanges.isNotEmpty()) " (שונתה במהלך התוכנית)" else ""
+        Text(trackingLabel(current.plan.tracking) + changed, fontSize = 12.sp, color = JewelTheme.globalColors.text.info)
+        Spacer(Modifier.height(4.dp))
         current.stats?.let { StatsBox(it, current) }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        FilterChips(filter) { filter = it }
+        Spacer(Modifier.height(6.dp))
         Divider(orientation = Orientation.Horizontal)
+        val rows = historyRows(current, filter)
+        if (rows.isEmpty()) {
+            Text("אין ימים כאלה", fontSize = 12.sp, color = JewelTheme.globalColors.text.info, modifier = Modifier.padding(vertical = 8.dp))
+        }
+        val thisYear = JewishCalendar(LocalDate.now().toKotlinLocalDate(), state.inIsrael).jewishYear.toLong()
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(historyRows(current), key = { it.day.toEpochDay() }) { row ->
-                HistoryRow(current, row) { report ->
+            items(rows, key = { it.day.toEpochDay() }) { row ->
+                HistoryRow(current, row, hebrewDateLabel(row.day, state.inIsrael, thisYear)) { report ->
                     scope.launch { store.setReport(current.plan.id, markDay(current.plan, row.day), report) }
                 }
             }
@@ -81,11 +106,17 @@ internal fun StudyHistoryWindow(
     }
 }
 
-/** The days the history lists, the latest first: those the plan counted or paused, a part of several days once, on its first day. */
-internal fun historyRows(plan: ShownPlan): List<HistoryDay> {
+/**
+ * The days the history lists, the latest first: those the plan counted or paused, a part of several days once, on its
+ * first day; with a [filter] only those it matches.
+ */
+internal fun historyRows(
+    plan: ShownPlan,
+    filter: HistoryFilter = HistoryFilter.ALL,
+): List<HistoryDay> {
     val period = plan.plan.periodDays
     return plan.history
-        .filter { it.outcome != DayOutcome.NOT_YET }
+        .filter { it.outcome != DayOutcome.NOT_YET && filter.matches(it.outcome) }
         .filter { period <= 1 || it.day == maxOf(periodStart(plan.plan.firstDay, it.day, period), plan.plan.firstDay) }
         .asReversed()
 }
@@ -105,36 +136,34 @@ private fun StatsBox(
     plan: ShownPlan,
 ) {
     val info = JewelTheme.globalColors.text.info
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         val unreported = if (stats.unreported > 0) " · לא דווחו ${stats.unreported}" else ""
-        Text("הושלמו ${stats.done} · חלקית ${stats.partial} · לא הושלמו ${stats.missed}$unreported")
-        Text("עמידה ביעד: ${stats.ratePercent?.let { "$it%" } ?: "אין עוד נתונים"}")
-        Text("רצף נוכחי: ${stats.currentStreak} · שיא הרצף: ${stats.bestStreak}")
-        val progress = (plan.part as? DayPart.Part)?.progress ?: (plan.held?.progress)
-        if (progress != null) Text("התקדמות בתוכן: ${(progress * 100).toInt()}%", fontSize = 12.sp, color = info)
+        Text("הושלמו ${stats.done} · חלקית ${stats.partial} · לא הושלמו ${stats.missed}$unreported", fontSize = 13.sp)
+        val rate = stats.ratePercent?.let { "$it%" } ?: "אין עוד נתונים"
+        val progress = ((plan.part as? DayPart.Part)?.progress ?: plan.held?.progress)?.let { " · התקדמות בתוכן ${(it * 100).toInt()}%" }
+        Text("עמידה ביעד $rate · רצף ${stats.currentStreak} · שיא ${stats.bestStreak}${progress.orEmpty()}", fontSize = 12.sp, color = info)
     }
 }
 
-/** One day: its date, its part, what it was, and the buttons to report it again. */
+/** One day on one line: its date, its part, what it was, and the buttons to report it again. */
 @Composable
 private fun HistoryRow(
     plan: ShownPlan,
     row: HistoryDay,
+    date: String,
     onReport: (DayReport?) -> Unit,
 ) {
     val accent = rememberAccentColor(JewelTheme.isDark)
     val info = JewelTheme.globalColors.text.info
     val reportable = row.outcome != DayOutcome.REST && row.outcome != DayOutcome.PAUSED
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            val date = "${weekdayLetter(row.day.dayOfWeek)} ${row.day.dayOfMonth}.${row.day.monthValue}.${row.day.year}"
-            Text(date, fontWeight = FontWeight.Medium)
-            partOfRow(plan, row)?.let { Text(it, fontSize = 13.sp, maxLines = 1) }
+            Text(date, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val goal = if (plan.plan.goalChanges.isNotEmpty()) " · יעד ${row.calendar.goal}" else ""
-            Text(outcomeLabel(row.outcome) + goal, fontSize = 12.sp, color = info)
+            val part = partOfRow(plan, row)?.let { "$it · " }.orEmpty()
+            Text(part + outcomeLabel(row.outcome) + goal, fontSize = 11.sp, color = info, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("✓" to DayReport.DONE, "½" to DayReport.PARTIAL, "✗" to DayReport.NOT_DONE).forEach { (label, report) ->
                 ReportChip(label, row.report == report, accent, reportable, "study-history-${row.day}-${report.code}") {
                     onReport(if (row.report == report) null else report)
@@ -142,6 +171,60 @@ private fun HistoryRow(
             }
         }
     }
+}
+
+/** The filters of the history, one to choose. */
+@Composable
+private fun FilterChips(
+    chosen: HistoryFilter,
+    onChoose: (HistoryFilter) -> Unit,
+) {
+    val accent = rememberAccentColor(JewelTheme.isDark)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        HistoryFilter.entries.forEach { filter ->
+            val on = filter == chosen
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (on) accent else Color.Transparent)
+                    .border(1.dp, if (on) accent else JewelTheme.globalColors.borders.normal, RoundedCornerShape(10.dp))
+                    .clickable { onChoose(filter) }
+                    .testTag("study-filter-${filter.name}"),
+            ) {
+                Text(
+                    filterLabel(filter),
+                    fontSize = 12.sp,
+                    color = if (on) Color.White else JewelTheme.globalColors.text.normal,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/** What a filter lists, in a word or two. */
+internal fun filterLabel(filter: HistoryFilter): String =
+    when (filter) {
+        HistoryFilter.ALL -> "הכול"
+        HistoryFilter.DONE -> "הושלמו"
+        HistoryFilter.PARTIAL -> "חלקית"
+        HistoryFilter.NOT_DONE -> "לא הושלמו"
+        HistoryFilter.MISSING -> "חסרים"
+    }
+
+/**
+ * [day] as the luach dates it, with its weekday: "ג׳ כ״ה חשוון", and the year when it is not [thisYear] (the Hebrew
+ * year of today); the civil date follows, short, "29.11".
+ */
+internal fun hebrewDateLabel(
+    day: LocalDate,
+    inIsrael: Boolean,
+    thisYear: Long,
+): String {
+    val date = JewishCalendar(day.toKotlinLocalDate(), inIsrael)
+    val year = if (date.jewishYear.toLong() != thisYear) " ${hebrewFormatter.formatHebrewNumber(date.jewishYear.toInt())}" else ""
+    val hebrew = "${hebrewFormatter.formatHebrewNumber(date.jewishDayOfMonth)} ${hebrewFormatter.formatMonth(date)}$year"
+    return "${weekdayLetter(day.dayOfWeek)}׳ $hebrew · ${day.dayOfMonth}.${day.monthValue}"
 }
 
 // The part of the day by headings, for a day that had one

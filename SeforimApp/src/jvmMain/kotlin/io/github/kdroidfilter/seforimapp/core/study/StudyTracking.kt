@@ -28,7 +28,7 @@ enum class DayReport(
 
 /**
  * Which days the user reports, and so what a day without a report means. Switching from one to another loses nothing:
- * the reports kept are the same, only the reading of a missing one changes.
+ * the reports kept are the same, and the days before the switch keep the reading they had ([TrackingChange]).
  */
 enum class TrackingMode(
     val code: Long,
@@ -57,6 +57,19 @@ data class GoalChange(
     val from: LocalDate,
     val perDay: Int,
 )
+
+/** From [from] on, the days of a plan are reported as [mode]: a change of the tracking, kept after the modes before it. */
+data class TrackingChange(
+    val from: LocalDate,
+    val mode: TrackingMode,
+)
+
+/** The mode in force on [day]: the last of [changes] from that day or before it, else [start], the one the plan began with. */
+fun trackingOn(
+    start: TrackingMode,
+    changes: List<TrackingChange>,
+    day: LocalDate,
+): TrackingMode = changes.filter { it.from <= day }.maxByOrNull { it.from }?.mode ?: start
 
 /** Days a plan was paused, from [from] up to [until] left out; while [until] is null, it still is. */
 data class PausePeriod(
@@ -124,6 +137,35 @@ fun dayOutcome(
         mode == TrackingMode.POSITIVE -> DayOutcome.MISSED
         else -> DayOutcome.UNREPORTED
     }
+
+/** Which days of a plan's history are listed: all of them, or those of one kind. */
+enum class HistoryFilter {
+    /** Every day the plan counted or paused. */
+    ALL,
+
+    /** The days the goal was reached. */
+    DONE,
+
+    /** The days some of it was. */
+    PARTIAL,
+
+    /** The days it was not. */
+    NOT_DONE,
+
+    /** What is missing: the days it was not reached and the days of [TrackingMode.FULL] that were never reported. */
+    MISSING,
+    ;
+
+    /** Whether a day that was [outcome] is listed. */
+    fun matches(outcome: DayOutcome): Boolean =
+        when (this) {
+            ALL -> true
+            DONE -> outcome == DayOutcome.DONE
+            PARTIAL -> outcome == DayOutcome.PARTIAL
+            NOT_DONE -> outcome == DayOutcome.MISSED
+            MISSING -> outcome == DayOutcome.MISSED || outcome == DayOutcome.UNREPORTED
+        }
+}
 
 /** What the days of a plan add up to: each kind of day, the share of the goal kept, and the runs of days it was reached. */
 data class StudyStats(

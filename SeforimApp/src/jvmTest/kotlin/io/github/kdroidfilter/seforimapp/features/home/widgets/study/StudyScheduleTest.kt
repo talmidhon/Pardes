@@ -7,6 +7,7 @@ import io.github.kdroidfilter.seforimapp.core.study.PausePeriod
 import io.github.kdroidfilter.seforimapp.core.study.PlanState
 import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.PlanBookRef
+import io.github.kdroidfilter.seforimapp.core.study.TrackingChange
 import io.github.kdroidfilter.seforimapp.core.study.TrackingMode
 import io.github.kdroidfilter.seforimlibrary.core.models.Book
 import java.time.LocalDate
@@ -175,12 +176,28 @@ class StudyScheduleTest {
     }
 
     @Test
+    fun `a change of the tracking mode leaves the days before it as they were`() {
+        val plan = plan(perDay = 1)
+        val now = LocalDateTime.of(2026, 11, 6, 20, 0)
+        val reports = mapOf(first to DayReport.DONE)
+        val changed =
+            plan.copy(
+                tracking = TrackingMode.NEGATIVE,
+                trackingChanges = listOf(TrackingChange(first.plusDays(3), TrackingMode.NEGATIVE)),
+            )
+        val outcomes = historyOf(changed, calendar(plan), reports, now, count = 100, startIndex = 0).map { it.outcome }
+        // Positive up to the change: a day with no report was not done; negative from it: it was
+        assertEquals(listOf(DayOutcome.DONE, DayOutcome.MISSED, DayOutcome.MISSED), outcomes.take(3))
+        assertEquals(listOf(DayOutcome.DONE, DayOutcome.DONE, DayOutcome.PENDING), outcomes.drop(3))
+    }
+
+    @Test
     fun `the history counts each day by what was reported and by the tracking mode`() {
         val plan = plan(perDay = 1)
         val now = LocalDateTime.of(2026, 11, 6, 20, 0)
         val reports = mapOf(first to DayReport.DONE, first.plusDays(1) to DayReport.PARTIAL, first.plusDays(2) to DayReport.NOT_DONE)
         fun outcomes(mode: TrackingMode) =
-            historyOf(plan.copy(tracking = mode), calendar(plan), reports, now, count = 100, startIndex = 0).map { it.outcome }
+            historyOf(plan.copy(tracking = mode, startTracking = mode), calendar(plan), reports, now, count = 100, startIndex = 0).map { it.outcome }
         assertEquals(
             listOf(
                 DayOutcome.DONE,

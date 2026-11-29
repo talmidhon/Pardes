@@ -23,9 +23,10 @@ internal data class HistoryDay(
 
 /**
  * Every day of [plan] from its first through [now]'s, in order, each with its outcome: by what was reported, else by the
- * plan's tracking mode ([dayOutcome]). With [reports] by day, and [count] units from [startIndex] studied (as
- * [dayPartFrom] takes them), a day after the content's end, when the plan does not start again, is not a day of study.
- * Days past the first are not counted before the plan's start minute is reached.
+ * plan's tracking mode on that day ([StudyPlan.trackingOn]: a later change of the mode leaves the days before it as they
+ * were; [dayOutcome]). With [reports] by day, and [count] units from [startIndex] studied (as [dayPartFrom] takes them),
+ * a day after the content's end, when the plan does not start again, is not a day of study. Days past the first are not
+ * counted before the plan's start minute is reached.
  */
 internal fun historyOf(
     plan: StudyPlan,
@@ -46,11 +47,11 @@ internal fun historyOf(
         val report = reports[slot]
         val outcome =
             when {
-                period <= 1 -> dayOutcome(row.day, today, plan.tracking, report, hasPart, row.paused, started)
+                period <= 1 -> dayOutcome(row.day, today, plan.trackingOn(row.day), report, hasPart, row.paused, started)
                 row.day != maxOf(slot, plan.firstDay) -> if (row.paused) DayOutcome.PAUSED else DayOutcome.REST
                 // Its period still running, it may yet be reported
                 report == null && !row.paused && hasPart && slot.plusDays(period.toLong()) > today -> DayOutcome.PENDING
-                else -> dayOutcome(row.day, row.day.plusDays(1), plan.tracking, report, hasPart, row.paused, started)
+                else -> dayOutcome(row.day, row.day.plusDays(1), plan.trackingOn(row.day), report, hasPart, row.paused, started)
             }
         HistoryDay(row, report, outcome)
     }

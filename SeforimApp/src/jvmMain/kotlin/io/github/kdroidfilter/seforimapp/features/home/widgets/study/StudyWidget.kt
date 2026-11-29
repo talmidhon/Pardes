@@ -457,7 +457,16 @@ private fun PlanRow(
                 }
             }
         }
-        ReportChips(plan, accent, onReport, onHistory)
+        ReportChips(plan, accent, onReport)
+        // The history's way, small and shown on hover as the edit button is
+        if (plan.history.isNotEmpty()) {
+            IconButton(
+                onClick = { onHistory(plan.plan) },
+                modifier = Modifier.size(24.dp).alpha(if (hovered) 1f else 0f).testTag("study-history-${plan.plan.id}"),
+            ) {
+                Icon(AllIconsKeys.Vcs.History, contentDescription = "היסטוריית ביצוע", tint = info)
+            }
+        }
         IconButton(
             onClick = { onEdit(plan.plan) },
             modifier = Modifier.size(24.dp).alpha(if (hovered) 1f else 0f).testTag("study-edit-${plan.plan.id}"),
@@ -514,14 +523,13 @@ private fun statsText(plan: ShownPlan): String? {
 
 /**
  * What a plan's day can be reported as besides done (the box beside it): partly done, and, unless only the days done are
- * reported, not done; pressed again, a report is taken back. And the way to the plan's history.
+ * reported, not done; pressed again, a report is taken back.
  */
 @Composable
 private fun ReportChips(
     plan: ShownPlan,
     accent: Color,
     onReport: (StudyPlan, DayReport?) -> Unit,
-    onHistory: (StudyPlan) -> Unit,
 ) {
     val id = plan.plan.id
     val reportable = plan.part is DayPart.Part
@@ -534,11 +542,6 @@ private fun ReportChips(
                 ReportChip("✗", plan.report == DayReport.NOT_DONE, accent, reportable, "study-missed-$id") {
                     onReport(plan.plan, if (plan.report == DayReport.NOT_DONE) null else DayReport.NOT_DONE)
                 }
-            }
-        }
-        if (plan.history.isNotEmpty()) {
-            HoverBox(onClick = { onHistory(plan.plan) }, modifier = Modifier.testTag("study-history-$id")) {
-                Text("היסטוריה", fontSize = 12.sp, color = accent, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
             }
         }
     }
