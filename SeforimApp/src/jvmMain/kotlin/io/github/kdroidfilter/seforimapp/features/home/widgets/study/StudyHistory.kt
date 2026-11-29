@@ -71,11 +71,14 @@ internal fun StudyHistoryWindow(
     val store = graph.studyPlanStore
     val revision by store.revision.collectAsState()
     val inIsrael = state.inIsrael
-    val shown by produceState<ShownPlan?>(null, revision, plan.id, inIsrael) {
+    // Up each time the day changes for a plan that changes it at sunset or first light
+    val tick = rememberStudyTick(state)
+    val shown by produceState<ShownPlan?>(null, revision, plan.id, inIsrael, tick) {
         value =
             runSuspendCatching {
                 store.plans().firstOrNull { it.id == plan.id }?.let {
-                    graph.repository.shownPlan(it, LocalDate.now(), inIsrael, store.reportsOf(it.id))
+                    val now = state.studyNow(it.dayChange)
+                    graph.repository.shownPlan(it, now.toLocalDate(), inIsrael, store.reportsOf(it.id), now, state.studyClock(it.dayChange))
                 }
             }.getOrNull()
     }

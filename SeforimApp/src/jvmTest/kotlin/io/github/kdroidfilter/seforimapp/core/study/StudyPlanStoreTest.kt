@@ -323,4 +323,31 @@ class StudyPlanStoreTest {
                 store.plans().single().pauses,
             )
         }
+
+    @Test
+    fun `a plan's day changes at midnight unless it asks for sunset or first light, and keeps what it asked for`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            assertEquals(DayChange.MIDNIGHT, store.plans().single().dayChange)
+            store.save(tehillim.copy(id = id, dayChange = DayChange.SUNSET))
+            assertEquals(DayChange.SUNSET, store.plans().single().dayChange)
+            store.save(tehillim.copy(id = id, dayChange = DayChange.DAWN))
+            assertEquals(DayChange.DAWN, store.plans().single().dayChange)
+            store.save(tehillim.copy(id = id))
+            assertEquals(DayChange.MIDNIGHT, store.plans().single().dayChange)
+        }
+
+    @Test
+    fun `a goal changed holds from the plan's own day when it is given, else from the store's today`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            val evening = now.plusDays(1)
+            store.save(tehillim.copy(id = id, perDay = 3), day = evening)
+            assertEquals(listOf(GoalChange(evening, 3)), store.plans().single().goalChanges)
+            store.save(tehillim.copy(id = id, perDay = 4), day = evening.plusDays(1))
+            assertEquals(listOf(GoalChange(evening, 3), GoalChange(evening.plusDays(1), 4)), store.plans().single().goalChanges)
+            // With no day given it is the store's today
+            store.save(tehillim.copy(id = id, perDay = 6))
+            assertEquals(GoalChange(now, 6), store.plans().single().goalChanges.first())
+        }
 }

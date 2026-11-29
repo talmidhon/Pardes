@@ -16,7 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import io.github.kdroidfilter.seforimapp.core.study.DayChange
 import io.github.kdroidfilter.seforimapp.core.study.PlanState
+import io.github.kdroidfilter.seforimapp.core.study.StudyClock
 import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.TrackingMode
 import io.github.kdroidfilter.seforimapp.framework.di.LocalAppGraph
@@ -27,7 +29,6 @@ import org.jetbrains.jewel.ui.component.ListComboBox
 import org.jetbrains.jewel.ui.component.OutlinedButton
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 // Pardes (the daily portion's upgrade): the rows of the plan's editor (StudyPlanEditor.kt) for what a plan holds besides:
@@ -153,6 +154,22 @@ internal fun TrackingRows(extras: PlanExtras) {
             Hint("ביום הראשון, מהשעה הזו")
         }
     }
+    FormRow("היום מתחלף") {
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Choice("בחצות", extras.dayChange == DayChange.MIDNIGHT) { extras.dayChange = DayChange.MIDNIGHT }
+                Choice("בשקיעה", extras.dayChange == DayChange.SUNSET) { extras.dayChange = DayChange.SUNSET }
+                Choice("בעלות השחר", extras.dayChange == DayChange.DAWN) { extras.dayChange = DayChange.DAWN }
+            }
+            Hint(
+                when (extras.dayChange) {
+                    DayChange.MIDNIGHT -> "החלק, הדיווח והרצף עוברים ליום הבא בחצות"
+                    DayChange.SUNSET -> "היום הבא מתחיל בשקיעה, לפי המיקום והזמנים של דף הבית"
+                    DayChange.DAWN -> "שעות הלילה אחרי חצות עוד שייכות ליום הקודם, עד עלות השחר"
+                },
+            )
+        }
+    }
 }
 
 /**
@@ -163,11 +180,14 @@ internal fun TrackingRows(extras: PlanExtras) {
 internal fun StatusRow(
     plan: StudyPlan,
     inIsrael: Boolean,
+    clock: StudyClock,
+    now: LocalDateTime,
     onClose: () -> Unit,
 ) {
     val store = LocalAppGraph.current.studyPlanStore
     val scope = rememberCoroutineScope()
-    val today = LocalDate.now()
+    // The plan's own day, which is not the civil date when it changes at sunset or first light
+    val today = clock.dayAt(now)
 
     fun andClose(action: suspend () -> Unit): () -> Unit =
         {
@@ -191,7 +211,7 @@ internal fun StatusRow(
                 PlanState.FINISHED -> OutlinedButton(andClose { store.finish(plan.id, null) }) { Text("פתח מחדש") }
             }
             if (plan.state != PlanState.FINISHED) OutlinedButton(andClose { store.finish(plan.id, today) }) { Text("סיים תוכנית") }
-            if (canPostpone(plan, LocalDateTime.now(), inIsrael)) {
+            if (canPostpone(plan, now, inIsrael, clock)) {
                 OutlinedButton(andClose { store.postpone(plan.id) }, modifier = Modifier.testTag("study-postpone")) {
                     Text("דחה התחלה ביום")
                 }

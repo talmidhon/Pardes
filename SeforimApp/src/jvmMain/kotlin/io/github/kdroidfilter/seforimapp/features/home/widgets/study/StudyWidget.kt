@@ -44,6 +44,7 @@ import io.github.kdroidfilter.seforim.tabs.TabsDestination
 import io.github.kdroidfilter.seforimapp.core.coroutines.runSuspendCatching
 import io.github.kdroidfilter.seforimapp.core.study.DayReport
 import io.github.kdroidfilter.seforimapp.core.study.PlanState
+import io.github.kdroidfilter.seforimapp.core.study.StudyClock
 import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.StudyStats
 import io.github.kdroidfilter.seforimapp.core.study.TrackingMode
@@ -102,6 +103,8 @@ internal data class ShownPlan(
     val report: DayReport? = null,
     val history: List<HistoryDay> = emptyList(),
     val stats: StudyStats? = null,
+    val day: LocalDate? = null,
+    val isToday: Boolean = true,
 )
 
 /** [plan]'s book in this library: by its id while it has the same title, else by its title. */
@@ -165,6 +168,7 @@ internal suspend fun SeforimRepository.shownPlan(
     inIsrael: Boolean,
     reports: Map<LocalDate, DayReport> = emptyMap(),
     now: LocalDateTime = LocalDateTime.now(),
+    clock: StudyClock = StudyClock.Midnight,
 ): ShownPlan {
     val missing = ShownPlan(plan, null, UnitName("יחידה", "יחידות"), emptyList(), DayPart.Finished, found = false)
     val book: Book?
@@ -187,13 +191,16 @@ internal suspend fun SeforimRepository.shownPlan(
                 ?: unitNameOf(entries.filter { it.level == plan.level }.map { it.text })
     }
 
-    val calendar = plan.calendar(inIsrael)
+    val calendar = plan.calendar(inIsrael, clock)
     val (range, startIndex) = planRange(units, plan.start, plan.end)
-    val before = day < calendar.firstDay || day == calendar.firstDay && day == now.toLocalDate() && !calendar.startedBy(now)
-    val row = calendar.days(day).lastOrNull()
+    // The Home shows the civil date of today until another is picked; for the plan, today is its own day (sunset, first light)
+    val today = clock.dayAt(now)
+    val shownDay = if (day == now.toLocalDate()) today else day
+    val before = shownDay < calendar.firstDay || shownDay == calendar.firstDay && shownDay == today && !calendar.startedBy(now)
+    val row = calendar.days(shownDay).lastOrNull()
     val unitsBefore = row?.unitsBefore ?: 0L
     val partNumber = (row?.partsBefore ?: 0) + 1
-    val goal = calendar.goalOn(day)
+    val goal = calendar.goalOn(shownDay)
 
     fun partOf(studyDay: Boolean) =
         dayPartFrom(startIndex, range.size, goal, plan.restart, unitsBefore, partNumber, studyDay, before, row?.paused == true)
@@ -203,7 +210,7 @@ internal suspend fun SeforimRepository.shownPlan(
         part as? DayPart.Part
             ?: (dayPartFrom(startIndex, range.size, goal, plan.restart, unitsBefore, partNumber, studyDay = true) as? DayPart.Part)
                 .takeIf { part == DayPart.Rest || part == DayPart.NotYet || part == DayPart.Paused }
-    val history = historyOf(plan, calendar, reports, now, range.size, startIndex)
+    val history = historyOf(plan, calendar, reports, now, range.size, startIndex, today)
     return ShownPlan(
         plan = plan,
         book = book,
@@ -213,7 +220,9 @@ internal suspend fun SeforimRepository.shownPlan(
         held = held,
         found = true,
         startIndex = startIndex,
-        report = reports[markDay(plan, day)],
+        report = reports[markDay(plan, shownDay)],
+        day = shownDay,
+        isToday = shownDay == today,
         history = history,
         stats = statsOf(history),
     )
@@ -284,23 +293,31 @@ internal object StudyWidget : HomeWidget {
         val revision by store.revision.collectAsState()
         val day = state.shownDateHere()
         val inIsrael = state.inIsrael
-        val plans by produceState<List<ShownPlan>?>(null, revision, day, inIsrael) {
+        // Up each time the day changes for a plan that changes it at sunset or first light
+        val tick = rememberStudyTick(state)
+        val plans by produceState<List<ShownPlan>?>(null, revision, day, inIsrael, tick) {
             // No library yet (being installed or replaced): the plans without their parts
             value =
                 runSuspendCatching {
-                    store.plans().map { graph.repository.shownPlan(it, day, inIsrael, store.reportsOf(it.id)) }
+                    store.plans().map {
+                        val now = state.studyNow(it.dayChange)
+                        graph.repository.shownPlan(it, day, inIsrael, store.reportsOf(it.id), now, state.studyClock(it.dayChange))
+                    }
                 }.getOrNull() ?: emptyList()
         }
         // Each plan's mark on the day, or on its period's first day for a part of several days (request 64 of stage 3)
         val done = plans.orEmpty().filter { it.report == DayReport.DONE }.mapTo(HashSet()) { it.plan.id }
         val shown = plans ?: return WidgetCardLoading(modifier)
         val scope = rememberCoroutineScope()
+
+        // The day a plan is shown on: its own, which is not always the Home's
+        fun dayOf(plan: StudyPlan) = shown.firstOrNull { it.plan.id == plan.id }?.day ?: day
         StudyCard(
             plans = shown,
             done = done,
             today = day == LocalDate.now(),
-            onDone = { plan, checked -> scope.launch { store.setDone(plan.id, markDay(plan, day), checked) } },
-            onReport = { plan, report -> scope.launch { store.setReport(plan.id, markDay(plan, day), report) } },
+            onDone = { plan, checked -> scope.launch { store.setDone(plan.id, markDay(plan, dayOf(plan)), checked) } },
+            onReport = { plan, report -> scope.launch { store.setReport(plan.id, markDay(plan, dayOf(plan)), report) } },
             onHistory = { state.viewedPlan.value = it },
             onOpen = { plan ->
                 val part = plan.held
@@ -375,7 +392,7 @@ internal fun StudyCard(
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 plans.forEach { plan ->
-                    PlanRow(plan, plan.plan.id in done, today, accent, onDone, onOpen, onEdit, onReport, onHistory)
+                    PlanRow(plan, plan.plan.id in done, today && plan.isToday, accent, onDone, onOpen, onEdit, onReport, onHistory)
                 }
             }
             HoverBox(onClick = onNew, modifier = Modifier.testTag("study-new-plan")) {

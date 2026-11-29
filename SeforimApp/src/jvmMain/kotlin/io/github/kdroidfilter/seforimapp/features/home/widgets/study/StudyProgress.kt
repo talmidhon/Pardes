@@ -26,7 +26,8 @@ internal data class HistoryDay(
  * plan's tracking mode on that day ([StudyPlan.trackingOn]: a later change of the mode leaves the days before it as they
  * were; [dayOutcome]). With [reports] by day, and [count] units from [startIndex] studied (as [dayPartFrom] takes them),
  * a day after the content's end, when the plan does not start again, is not a day of study. Days past the first are not
- * counted before the plan's start minute is reached.
+ * counted before the plan's start minute is reached. [today] is the day it is for the plan, the civil date of [now] unless the
+ * plan's day changes at sunset or first light.
  */
 internal fun historyOf(
     plan: StudyPlan,
@@ -35,8 +36,8 @@ internal fun historyOf(
     now: LocalDateTime,
     count: Int,
     startIndex: Int,
+    today: LocalDate = now.toLocalDate(),
 ): List<HistoryDay> {
-    val today = now.toLocalDate()
     val period = plan.periodDays
     return calendar.days(today).map { row ->
         val part = dayPartFrom(startIndex, count, row.goal, plan.restart, row.unitsBefore, row.partsBefore + 1, studyDay = true)

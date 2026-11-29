@@ -1,12 +1,15 @@
 package io.github.kdroidfilter.seforimapp.features.home.widgets.study
 
+import io.github.kdroidfilter.seforimapp.core.study.DayChange
 import io.github.kdroidfilter.seforimapp.core.study.DayOutcome
 import io.github.kdroidfilter.seforimapp.core.study.DayReport
 import io.github.kdroidfilter.seforimapp.core.study.GoalChange
 import io.github.kdroidfilter.seforimapp.core.study.PausePeriod
-import io.github.kdroidfilter.seforimapp.core.study.PlanState
-import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.PlanBookRef
+import io.github.kdroidfilter.seforimapp.core.study.PlanState
+import io.github.kdroidfilter.seforimapp.core.study.StudyClock
+import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
+import io.github.kdroidfilter.seforimapp.core.study.SunTimes
 import io.github.kdroidfilter.seforimapp.core.study.TrackingChange
 import io.github.kdroidfilter.seforimapp.core.study.TrackingMode
 import io.github.kdroidfilter.seforimlibrary.core.models.Book
@@ -175,6 +178,48 @@ class StudyScheduleTest {
         assertEquals(listOf(3, 4, 5), indexes(part(skipped, first.plusDays(14))))
     }
 
+    // A sun that sets at 16:40 and whose light comes at 05:10, every day
+    private val sun =
+        object : SunTimes {
+            override fun sunset(date: LocalDate): LocalDateTime = date.atTime(16, 40)
+
+            override fun dawn(date: LocalDate): LocalDateTime = date.atTime(5, 10)
+        }
+
+    @Test
+    fun `a plan whose day changes at sunset has begun from the sunset before its first day`() {
+        val plan = plan()
+        val clock = StudyClock(DayChange.SUNSET, sun)
+        val evening = first.minusDays(1).atTime(17, 0)
+        assertTrue(plan.calendar(true, clock).startedBy(evening))
+        assertFalse(plan.calendar(true).startedBy(evening))
+        assertFalse(plan.calendar(true, clock).startedBy(first.minusDays(1).atTime(16, 39)))
+        // The day it is, the first, is pending in the history from that evening on
+        val today = clock.dayAt(evening)
+        val history = historyOf(plan, plan.calendar(true, clock), emptyMap(), evening, count = 100, startIndex = 0, today = today)
+        assertEquals(listOf(DayOutcome.PENDING), history.map { it.outcome })
+    }
+
+    @Test
+    fun `a plan whose day changes at first light has not begun before it, the night before counting for the day before`() {
+        val plan = plan()
+        val clock = StudyClock(DayChange.DAWN, sun)
+        assertFalse(plan.calendar(true, clock).startedBy(first.atTime(4, 0)))
+        assertTrue(plan.calendar(true, clock).startedBy(first.atTime(5, 10)))
+        assertEquals(first.minusDays(1), clock.dayAt(first.atTime(4, 0)))
+    }
+
+    @Test
+    fun `a minute to start at holds on a day that begins earlier, and later it makes no difference`() {
+        val plan = plan { copy(startMinute = 6 * 60 + 30) }
+        val sunset = StudyClock(DayChange.SUNSET, sun)
+        assertFalse(plan.calendar(true, sunset).startedBy(first.minusDays(1).atTime(18, 0)))
+        assertFalse(plan.calendar(true, sunset).startedBy(first.atTime(6, 29)))
+        assertTrue(plan.calendar(true, sunset).startedBy(first.atTime(6, 30)))
+        // First light at 5:10 comes before 6:30: the minute decides
+        assertFalse(plan.calendar(true, StudyClock(DayChange.DAWN, sun)).startedBy(first.atTime(6, 0)))
+    }
+
     @Test
     fun `a change of the tracking mode leaves the days before it as they were`() {
         val plan = plan(perDay = 1)
@@ -197,7 +242,8 @@ class StudyScheduleTest {
         val now = LocalDateTime.of(2026, 11, 6, 20, 0)
         val reports = mapOf(first to DayReport.DONE, first.plusDays(1) to DayReport.PARTIAL, first.plusDays(2) to DayReport.NOT_DONE)
         fun outcomes(mode: TrackingMode) =
-            historyOf(plan.copy(tracking = mode, startTracking = mode), calendar(plan), reports, now, count = 100, startIndex = 0).map { it.outcome }
+            historyOf(plan.copy(tracking = mode, startTracking = mode), calendar(plan), reports, now, count = 100, startIndex = 0)
+                .map { it.outcome }
         assertEquals(
             listOf(
                 DayOutcome.DONE,

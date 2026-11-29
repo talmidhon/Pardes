@@ -81,8 +81,6 @@ import org.jetbrains.jewel.ui.component.TextField
 import seforimapp.seforimapp.generated.resources.Res
 import seforimapp.seforimapp.generated.resources.scope_base_books_label
 import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 // Pardes's own: the editor of a study plan (request 19 of docs/DESKTOP_STAGE2.md), as the approved mock-up has it —
 // the book, the depth of its table of contents studied by, where to start, how many a day, from which date, on which
@@ -151,7 +149,7 @@ internal fun StudyPlanEditor(
             fields.units(books, shownName, entries, shownLevel)
         }
     val startIndex = remember(units, fields.start) { startIndexOf(units, fields.start) }
-    val preview = rememberPreview(fields, plan, units, inIsrael)
+    val preview = rememberPreview(fields, plan, units, state)
 
     fun save() {
         val unit = units.getOrNull(startIndex) ?: return
@@ -162,10 +160,16 @@ internal fun StudyPlanEditor(
                 val path = runSuspendCatching { repository.pathOf(category.id) }.getOrNull().orEmpty()
                 val picked = fields.extras.chosen.orEmpty()
                 val refs = allBooks.filter { it.id in picked }.map { PlanBookRef(it.id, it.title) }
-                store.save(fields.planOf(plan, category, path, shownName.one, unit.headings, refs))
+                store.save(
+                    fields.planOf(plan, category, path, shownName.one, unit.headings, refs),
+                    state.studyToday(fields.extras.dayChange),
+                )
             } else if (chosen != null && (shownLevel != null || fields.extras.custom)) {
                 val path = runSuspendCatching { repository.categoryPathOf(chosen) }.getOrNull().orEmpty()
-                store.save(fields.planFrom(plan, chosen, path, shownLevel?.level ?: 0, unit.headings))
+                store.save(
+                    fields.planFrom(plan, chosen, path, shownLevel?.level ?: 0, unit.headings),
+                    state.studyToday(fields.extras.dayChange),
+                )
             } else {
                 return@launch
             }
@@ -185,7 +189,7 @@ internal fun StudyPlanEditor(
             ScheduleRows(fields, inIsrael)
             TrackingRows(fields.extras)
             preview?.let { (part, range) -> PreviewBox(part, range, fields.periodDays) }
-            if (plan.id != 0L) StatusRow(plan, inIsrael, onClose)
+            if (plan.id != 0L) StatusRow(plan, inIsrael, state.studyClock(plan.dayChange), state.studyNow(plan.dayChange), onClose)
         }
         Spacer(Modifier.height(8.dp))
         Divider(orientation = Orientation.Horizontal)
@@ -398,9 +402,11 @@ private fun rememberPreview(
     fields: PlanFields,
     plan: StudyPlan,
     units: List<StudyUnit>,
-    inIsrael: Boolean,
+    state: HomeWidgetsState,
 ): Pair<DayPart, List<StudyUnit>>? {
-    val now = LocalDateTime.now()
+    val inIsrael = state.inIsrael
+    val change = fields.extras.dayChange
+    val now = state.studyNow(change)
     return remember(
         units,
         plan,
@@ -412,12 +418,14 @@ private fun rememberPreview(
         fields.restart,
         fields.periodDays,
         inIsrael,
+        change,
     ) {
         if (units.isEmpty()) {
             null
         } else {
             val (range, from) = planRange(units, fields.start, fields.extras.end)
-            val today = now.toLocalDate()
+            val clock = state.studyClock(change)
+            val today = clock.dayAt(now)
             val began = plan.id != 0L && today >= plan.firstDay
             val draft =
                 plan.copy(
@@ -430,7 +438,7 @@ private fun rememberPreview(
                     goalChanges =
                         plan.goalChanges + listOfNotNull(GoalChange(today, fields.perDay).takeIf { began && fields.perDay != plan.perDay }),
                 )
-            val calendar = draft.calendar(inIsrael)
+            val calendar = draft.calendar(inIsrael, clock)
             val row = calendar.days(today).lastOrNull()
             val before = today < calendar.firstDay || today == calendar.firstDay && !calendar.startedBy(now)
             val part =

@@ -33,6 +33,8 @@ import java.time.LocalDate
  * goal it began with, [perDay] being the one now, and [goalChanges], the goals after the first; [pauses]; and the day
  * the user ended it ([finished]).
  *
+ * The [dayChange] says when the plan's day changes: at midnight, as it always did, at sunset or at first light.
+ *
  * A change of the [tracking] holds from the day it is made, as a goal's does: [startTracking] is the mode the plan began
  * with, [tracking] the one now, and [trackingChanges] the modes after the first, so that the days before keep their reading.
  */
@@ -65,6 +67,7 @@ data class StudyPlan(
     val goalChanges: List<GoalChange> = emptyList(),
     val pauses: List<PausePeriod> = emptyList(),
     val finished: LocalDate? = null,
+    val dayChange: DayChange = DayChange.MIDNIGHT,
 ) {
     /** The first day of study: [startDay], or the day after it once the start was put off. */
     val firstDay: LocalDate get() = startDay.plusDays(postponedDays.toLong())
@@ -120,6 +123,7 @@ class StudyPlanStore(
             val pauses = queries.selectPauses().executeAsList().groupBy { it.planId }
             val books = queries.selectBooks().executeAsList().groupBy { it.planId }
             val trackings = queries.selectTrackings().executeAsList().groupBy { it.planId }
+            val dayChanges = queries.selectDayChanges().executeAsList().associate { it.planId to DayChange.of(it.dayChange) }
             queries.selectAll().executeAsList().map { row ->
                 val plan = row.toPlan()
                 val withMore =
@@ -144,6 +148,7 @@ class StudyPlanStore(
                                 PausePeriod(LocalDate.ofEpochDay(it.fromDay), it.untilDay?.let(LocalDate::ofEpochDay))
                             },
                         books = books[row.id].orEmpty().map { PlanBookRef(it.bookId, it.bookTitle) },
+                        dayChange = dayChanges[row.id] ?: DayChange.MIDNIGHT,
                     ).withMeta(meta[row.id])
                     .withTrackings(
                         trackings[row.id].orEmpty().map { TrackingChange(LocalDate.ofEpochDay(it.fromDay), TrackingMode.of(it.mode)) },
@@ -151,9 +156,16 @@ class StudyPlanStore(
             }
         }
 
-    /** Saves [plan], a new one (id 0) last; its id. */
-    suspend fun save(plan: StudyPlan): Long =
+    /**
+     * Saves [plan], a new one (id 0) last; its id. A goal or a tracking mode changed holds from [day], the plan's own day now
+     * (null: the store's [today], the civil date; a plan whose day changes at sunset or first light may be on another).
+     */
+    suspend fun save(
+        plan: StudyPlan,
+        day: LocalDate? = null,
+    ): Long =
         withContext(Dispatchers.IO) {
+            val on = day ?: today()
             val id =
                 queries.transactionWithResult {
                     if (plan.id == 0L) {
@@ -174,7 +186,7 @@ class StudyPlanStore(
                             saveExtras(it, plan.copy(startTracking = plan.tracking))
                         }
                     } else {
-                        val goal = settleGoal(plan)
+                        val goal = settleGoal(plan, on)
                         queries.update(
                             bookId = plan.bookId,
                             bookTitle = plan.bookTitle,
@@ -188,7 +200,7 @@ class StudyPlanStore(
                             id = plan.id,
                         )
                         saveMore(plan.id, plan)
-                        saveExtras(plan.id, plan.copy(startTracking = settleTracking(plan)))
+                        saveExtras(plan.id, plan.copy(startTracking = settleTracking(plan, on)))
                         plan.id
                     }
                 }
@@ -216,6 +228,7 @@ class StudyPlanStore(
                 queries.deleteReportsOf(id)
                 queries.deleteGoalsOf(id)
                 queries.deleteTrackingsOf(id)
+                queries.deleteDayChange(id)
                 queries.deletePausesOf(id)
                 queries.deleteBooksOf(id)
                 queries.deleteMeta(id)
@@ -384,6 +397,7 @@ class StudyPlanStore(
         plan: StudyPlan,
     ) {
         saveMeta(id, plan)
+        if (plan.dayChange == DayChange.MIDNIGHT) queries.deleteDayChange(id) else queries.saveDayChange(id, plan.dayChange.code)
         queries.deleteBooksOf(id)
         plan.books.forEachIndexed { position, book -> queries.saveBook(id, position.toLong(), book.id, book.title) }
     }
@@ -410,11 +424,13 @@ class StudyPlanStore(
 
     // [plan]'s goal as the column of study_plan keeps it: the one the plan began with. A goal changed once the plan has
     // begun becomes a change from today, which leaves the days before it as they were; before it, it is the one the plan begins with.
-    private fun settleGoal(plan: StudyPlan): Long {
+    private fun settleGoal(
+        plan: StudyPlan,
+        day: LocalDate,
+    ): Long {
         val row = queries.selectOne(plan.id).executeAsOneOrNull() ?: return plan.perDay.toLong()
         val current = queries.selectGoals().executeAsList().lastOrNull { it.planId == plan.id }?.perDay ?: row.perDay
         if (plan.perDay.toLong() == current) return row.perDay
-        val day = today()
         if (day < plan.firstDay) {
             queries.deleteGoalsOf(plan.id)
             return plan.perDay.toLong()
@@ -427,12 +443,14 @@ class StudyPlanStore(
     // begun becomes a change from today, which leaves the days before it read as they were (a change of the same day
     // replaces the one made earlier, and one back to the mode before it leaves none); before it, it is the one the plan
     // begins with.
-    private fun settleTracking(plan: StudyPlan): TrackingMode {
+    private fun settleTracking(
+        plan: StudyPlan,
+        day: LocalDate,
+    ): TrackingMode {
         val meta = queries.selectMeta().executeAsList().firstOrNull { it.planId == plan.id }
         val initial = meta?.let { TrackingMode.of(it.tracking) } ?: TrackingMode.POSITIVE
         val changes = queries.selectTrackings().executeAsList().filter { it.planId == plan.id }
         if (plan.tracking == (changes.lastOrNull()?.let { TrackingMode.of(it.mode) } ?: initial)) return initial
-        val day = today()
         queries.deleteTrackingsOf(plan.id)
         if (day < plan.firstDay) return plan.tracking
         val kept = changes.filter { it.fromDay < day.toEpochDay() }

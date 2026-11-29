@@ -150,6 +150,12 @@ CREATE TABLE IF NOT EXISTS study_plan_tracking (
     PRIMARY KEY (planId, fromDay)
 );
 
+-- When a plan's day changes (0 at midnight, 1 at sunset, 2 at first light): a plan without a row changes at midnight, as it did.
+CREATE TABLE IF NOT EXISTS study_plan_day (
+    planId INTEGER PRIMARY KEY NOT NULL,
+    dayChange INTEGER NOT NULL
+);
+
 selectMeta:
 SELECT * FROM study_plan_meta;
 
@@ -219,3 +225,12 @@ INSERT OR REPLACE INTO study_plan_tracking(planId, fromDay, mode) VALUES (:planI
 
 deleteTrackingsOf:
 DELETE FROM study_plan_tracking WHERE planId = :planId;
+
+selectDayChanges:
+SELECT * FROM study_plan_day;
+
+saveDayChange:
+INSERT OR REPLACE INTO study_plan_day(planId, dayChange) VALUES (:planId, :dayChange);
+
+deleteDayChange:
+DELETE FROM study_plan_day WHERE planId = :planId;

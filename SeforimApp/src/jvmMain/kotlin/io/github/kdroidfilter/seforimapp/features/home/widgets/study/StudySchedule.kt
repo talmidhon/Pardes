@@ -2,6 +2,7 @@ package io.github.kdroidfilter.seforimapp.features.home.widgets.study
 
 import io.github.kdroidfilter.seforimapp.core.study.GoalChange
 import io.github.kdroidfilter.seforimapp.core.study.PausePeriod
+import io.github.kdroidfilter.seforimapp.core.study.StudyClock
 import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -35,6 +36,7 @@ internal class PlanCalendar(
     goalChanges: List<GoalChange>,
     private val pauses: List<PausePeriod>,
     private val studyDay: (LocalDate) -> Boolean,
+    private val dayStart: (LocalDate) -> LocalDateTime = { it.atStartOfDay() },
 ) {
     private val goals = goalChanges.sortedBy { it.from }
 
@@ -44,9 +46,15 @@ internal class PlanCalendar(
     /** Whether the plan was paused on [day]. */
     fun pausedOn(day: LocalDate): Boolean = pauses.any { day in it }
 
-    /** Whether the plan had started by [now]: on its first day, from the minute it starts. */
-    fun startedBy(now: LocalDateTime): Boolean =
-        now.toLocalDate() > firstDay || now.toLocalDate() == firstDay && now.hour * MINUTES_IN_HOUR + now.minute >= startMinute
+    /**
+     * Whether the plan had started by [now]: from the moment its first day begins ([dayStart]: its midnight, the sunset before
+     * it, or its first light), or, when the plan has a minute to start at, from that minute of the day, if later.
+     */
+    fun startedBy(now: LocalDateTime): Boolean {
+        val begins = dayStart(firstDay)
+        val minute = firstDay.atTime(startMinute / MINUTES_IN_HOUR, startMinute % MINUTES_IN_HOUR)
+        return now >= if (startMinute == 0) begins else maxOf(begins, minute)
+    }
 
     /** Whether [day] is a day the plan is learnt on: it has begun, it is not over, it is not paused, and it is a day of study. */
     fun isStudyDay(day: LocalDate): Boolean = !pausedOn(day) && isUnpausedStudyDay(day)
@@ -100,8 +108,11 @@ internal class PlanCalendar(
     fun partsBefore(day: LocalDate): Int = days(day).lastOrNull()?.partsBefore ?: 0
 }
 
-/** [this] plan's calendar, its days of study in Israel or abroad ([inIsrael]). */
-internal fun StudyPlan.calendar(inIsrael: Boolean): PlanCalendar =
+/** [this] plan's calendar, its days of study in Israel or abroad ([inIsrael]), its days changing as [clock] says. */
+internal fun StudyPlan.calendar(
+    inIsrael: Boolean,
+    clock: StudyClock = StudyClock.Midnight,
+): PlanCalendar =
     PlanCalendar(
         firstDay = firstDay,
         lastDay = finished,
@@ -111,6 +122,7 @@ internal fun StudyPlan.calendar(inIsrael: Boolean): PlanCalendar =
         goalChanges = goalChanges,
         pauses = pauses,
         studyDay = { isStudyDay(it, weekdays, inIsrael) },
+        dayStart = clock::dayStart,
     )
 
 /**
@@ -137,6 +149,7 @@ internal fun canPostpone(
     plan: StudyPlan,
     now: LocalDateTime,
     inIsrael: Boolean,
-): Boolean = plan.postponedDays == 0 && !plan.calendar(inIsrael).startedBy(now)
+    clock: StudyClock = StudyClock.Midnight,
+): Boolean = plan.postponedDays == 0 && !plan.calendar(inIsrael, clock).startedBy(now)
 
 private const val MINUTES_IN_HOUR = 60
