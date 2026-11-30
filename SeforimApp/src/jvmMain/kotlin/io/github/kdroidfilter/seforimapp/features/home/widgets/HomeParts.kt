@@ -12,11 +12,14 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.kdroidfilter.seforimapp.core.settings.AppSettings
 import io.github.kdroidfilter.seforimapp.features.bookcontent.BookContentEvent
+import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.components.CATALOG_SHORTCUTS
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.components.CatalogRow
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.views.HomeSearchCallbacks
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.views.LogoImage
@@ -28,6 +31,7 @@ import io.github.kdroidfilter.seforimapp.framework.di.LocalAppGraph
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.icons.AllIconsKeys
 import seforimapp.seforimapp.generated.resources.Res
 import seforimapp.seforimapp.generated.resources.home_widget_name_logo
 import seforimapp.seforimapp.generated.resources.home_widget_name_search_bar
@@ -151,6 +155,11 @@ internal object LogoWidget : HomeWidget {
     ) = PartPreview(title, modifier)
 }
 
+/** The book shortcuts' settings: the keys (CATALOG_SHORTCUTS) of those the user left out; none by default, as before. */
+internal object ShortcutsSettings : WidgetSettings("home_shortcuts") {
+    val hidden by stringSet(emptySet())
+}
+
 /** The book shortcuts, on the grid: as tall as their buttons need at the width they are given (they wrap). */
 internal object ShortcutsWidget : HomeWidget {
     override val id = "home_shortcuts"
@@ -159,7 +168,38 @@ internal object ShortcutsWidget : HomeWidget {
     override val minSpan = CellSpan(8, 1)
     override val maxSpan = CellSpan(HOME_GRID_COLUMNS, 3)
 
-    override fun heightAt(width: Dp): Dp = shortcutsHeight(width.value).dp
+    override val settings get() = ShortcutsSettings
+
+    // The shortcuts left out, as saved: read by the grid for the card's height as well as by the card
+    private var hidden by mutableStateOf(ShortcutsSettings.hidden.default)
+
+    override fun applySettings(appSettings: AppSettings) {
+        hidden = appSettings[ShortcutsSettings.hidden]
+    }
+
+    override fun heightAt(width: Dp): Dp {
+        val shown = CATALOG_SHORTCUTS.count { it.first !in hidden }
+        return shortcutsHeight(width.value, shown.coerceAtLeast(1)).dp
+    }
+
+    // A check mark each: the last one shown stays
+    @Composable
+    override fun menuItems(state: HomeWidgetsState): List<WidgetMenuItem> {
+        val left = state[ShortcutsSettings.hidden]
+        return listOf(
+            WidgetMenuItem(
+                "קיצורים",
+                icon = AllIconsKeys.General.Settings,
+                children =
+                    CATALOG_SHORTCUTS.map { (key, name) ->
+                        WidgetMenuItem(name, checked = key !in left) {
+                            val now = if (key in left) left - key else left + key
+                            if (now.size < CATALOG_SHORTCUTS.size) state[ShortcutsSettings.hidden] = now
+                        }
+                    },
+            ),
+        )
+    }
 
     @Composable
     override fun Content(
@@ -167,7 +207,8 @@ internal object ShortcutsWidget : HomeWidget {
         modifier: Modifier,
     ) {
         val parts = state.homeParts.value ?: return
-        Box(modifier.fillMaxSize()) { CatalogRow(onEvent = parts.onEvent) }
+        val left = state[ShortcutsSettings.hidden]
+        Box(modifier.fillMaxSize()) { CatalogRow(onEvent = parts.onEvent, hidden = left) }
     }
 
     @Composable
@@ -198,13 +239,19 @@ private const val SHORTCUT_PADDING = 12f
 private const val SHORTCUT_HEIGHT = 34f
 
 /** How many lines the shortcuts wrap to in [width] dp, counting each button as wide as it can be. */
-internal fun shortcutLines(width: Float): Int {
+internal fun shortcutLines(
+    width: Float,
+    count: Int = SHORTCUT_COUNT,
+): Int {
     val perLine = ((width - 2 * SHORTCUT_PADDING + SHORTCUT_GAP) / (SHORTCUT_WIDTH + SHORTCUT_GAP)).toInt().coerceAtLeast(1)
-    return ceil(SHORTCUT_COUNT / perLine.toFloat()).toInt()
+    return ceil(count / perLine.toFloat()).toInt()
 }
 
 /** The height in dp the shortcuts need at [width] dp: their lines and gaps, and the padding above and below. */
-internal fun shortcutsHeight(width: Float): Float {
-    val lines = shortcutLines(width)
+internal fun shortcutsHeight(
+    width: Float,
+    count: Int = SHORTCUT_COUNT,
+): Float {
+    val lines = shortcutLines(width, count)
     return 2 * SHORTCUT_PADDING + lines * SHORTCUT_HEIGHT + (lines - 1) * SHORTCUT_GAP
 }

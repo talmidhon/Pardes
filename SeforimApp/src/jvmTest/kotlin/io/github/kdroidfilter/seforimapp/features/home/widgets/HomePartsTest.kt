@@ -89,4 +89,12 @@ class HomePartsTest {
         assertEquals(1, ShortcutsWidget.minRows(HOME_GRID_COLUMNS, CellPitch(MAX_GRID_WIDTH)))
         assertFalse(ShortcutsWidget.minRows(8, CellPitch(MAX_GRID_WIDTH)) < 2)
     }
+
+    @Test
+    fun `fewer shortcuts wrap to fewer lines`() {
+        assertEquals(1, shortcutLines(600f, 4))
+        assertEquals(2, shortcutLines(600f, 7))
+        assertEquals(shortcutsHeight(600f), shortcutsHeight(600f, 7))
+        assertTrue(shortcutsHeight(600f, 4) < shortcutsHeight(600f, 7))
+    }
 }

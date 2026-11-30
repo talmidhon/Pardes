@@ -318,6 +318,10 @@ class BookContentViewModel(
                     if (savedStateHandle.get<Boolean>(StateKeys.SHNAYIM_MIKRA) == true) {
                         stateManager.updateContent { copy(shnayimMikra = true) }
                     }
+                    // A portion opened in the daf, the view last chosen
+                    if (savedStateHandle.get<Boolean>(StateKeys.DAF_VIEW) == true) {
+                        stateManager.updateContent { copy(dafView = true, scanView = false) }
+                    }
                     // A note opened from the notes page or widget: its pane, on its line
                     if (savedStateHandle.get<Boolean>(StateKeys.OPEN_NOTES) == true && !stateManager.state.value.notes.isVisible) {
                         notesUseCase.toggleNotes()
@@ -653,11 +657,16 @@ class BookContentViewModel(
                     stateManager.updateContent { copy(shnayimMikra = !shnayimMikra) }
 
                 // Pardes: the text, the daf and the scan (request 46), one at a time
-                BookContentEvent.ToggleDafView ->
+                // and the last one chosen is kept, for the tabs the app opens (the study plans' portion) to open in
+                BookContentEvent.ToggleDafView -> {
+                    appSettings.setLastViewDaf(!stateManager.state.value.content.dafView)
                     stateManager.updateContent { copy(dafView = !dafView, scanView = false) }
+                }
 
-                BookContentEvent.ToggleScanView ->
+                BookContentEvent.ToggleScanView -> {
+                    appSettings.setLastViewDaf(false)
                     stateManager.updateContent { copy(scanView = !scanView, dafView = false) }
+                }
 
                 BookContentEvent.ToggleSources ->
                     contentUseCase.toggleSources()

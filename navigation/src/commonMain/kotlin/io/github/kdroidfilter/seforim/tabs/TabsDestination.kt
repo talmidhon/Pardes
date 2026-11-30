@@ -38,6 +38,8 @@ sealed interface TabsDestination {
         val endLineId: Long? = null,
         /** Opens it in shnayim mikra: each verse twice, then its targum. */
         val shnayimMikra: Boolean = false,
+        /** Opens a tractate in its daf (צורת הדף), the view last chosen. */
+        val dafView: Boolean = false,
     ) : TabsDestination
 
     /** Full visit-history page (the chrome://history equivalent). */

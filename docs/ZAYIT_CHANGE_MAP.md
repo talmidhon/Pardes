@@ -772,7 +772,7 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/settings/AppSettings.kt`
 
-- **Change:** modified, +335 −0 lines. Feature: Daf view, Two pages side by side, Library location, Semantic search packs, Feedback mode, the open
+- **Change:** modified, +343 −0 lines. Feature: Daf view, Two pages side by side, Library location, Semantic search packs, Feedback mode, the open
   smart siddur, The Home's big name shown or hidden, The Home's acrylic background.
 - **What:**
   - **Daf view:** flows and getters/setters for its zoom (`daf_page_zoom`, 0.3 to 4, browser-like `DAF_ZOOM_LEVELS`;
@@ -823,6 +823,7 @@ The entries of this section by kind:
   the daf commits, `58586e1a`, `cb0f0a27`, `90f8a24a`, `ddf604d8`). The siddur's switch is the one preference here
   that is mirrored outside the class: `installedSiddur` is a top-level value Zayit's code reads in composition and
   in `main.kt`.
+  - **The last view:** `isLastViewDaf` and `setLastViewDaf` (`last_view_daf`, false by default), the view last chosen in a tab: the daf or not.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** high in size, low in conflicts: Zayit edits this file in most releases (0.6.12 added the search
   split), but Pardes's blocks are separate members, keys and list entries.
@@ -835,7 +836,7 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/presentation/tabs/TabsContent.kt`
 
-- **Change:** modified, +66 −8 lines. Feature: Search in categories, Feedback mode, Result tabs, Results in the library's order,
+- **Change:** modified, +67 −8 lines. Feature: Search in categories, Feedback mode, Result tabs, Results in the library's order,
   Desktop link, The user's PDF books, Search modes, Two tabs side by side, A search from anywhere, Common sources line,
   The search's area, The search's area pane.
 - **What:**
@@ -875,6 +876,7 @@ The entries of this section by kind:
   link of their own: a search made again from the bar searches in them). A desktop's link pasted into a bar opens
   its desktop from here, where the window and the desktops are at hand (the bar's view model has neither). A PDF book
   of the user's opens in a tab of its own (request 28), and every destination has a branch in these two `when`s.
+  - `BookContent`'s `dafView` is put in the tab's saved state (`StateKeys.DAF_VIEW`) beside `shnayimMikra`.
 - **Kind:** Pardes feature hook.
 - **Merge risk:** small to medium: one-line additions inside Zayit's callback and action builders, which Zayit extends
   when it adds a search action.
@@ -1337,7 +1339,7 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/BookContentViewModel.kt`
 
-- **Change:** modified, +98 −11 lines. Feature: Daf view, Scan view, PDF books, Commentators in their own panes,
+- **Change:** modified, +107 −11 lines. Feature: Daf view, Scan view, PDF books, Commentators in their own panes,
   Commentator selection kept, Reader's default commentators, Find results pane, A book's own pages, Sefaria's content,
   The search's area pane.
 - **What:**
@@ -1380,6 +1382,7 @@ The entries of this section by kind:
 - **Why:** as for `BookContentEvent.kt` (`4efa3e3c`, `d85afee7`, `831ad272`, `3c6bae9b`, `49b456d4`); a PDF book
   opens in the reading screen as the library's books do, "בדומה להצגת גמרא סרוקה" (request 45), its contents are
   searched as theirs (request 53, "למה אין חיפוש בתוכן עניינים?"), and the search bar opens it (request 54). The topics' pane is one setting for every tab, as the find results'.
+  - `ToggleDafView` and `ToggleScanView` keep the view chosen (`appSettings.setLastViewDaf`); a book opened on a line with `StateKeys.DAF_VIEW` set opens in the daf, as `SHNAYIM_MIKRA` sets shnayim mikra.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** small to medium: new `when` branches, an edit inside Zayit's prefetch function, a parameter at the
   constructor's end, an elvis in `loadBookById` and in `OpenBookById`, a line before `OpenBookAtLine`'s `loadBookData`,
@@ -5362,10 +5365,10 @@ in the strip's order as read, from the right (stage 3, request 47's "where else 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/framework/desktop/TabDuplicate.kt`
 
 - **Feature:** A copy of a tab.
-- **Size:** 28 lines.
+- **Size:** 29 lines.
 - **What:** `duplicateDestination(destination, state)`, the destination of a copy of a tab, which then opens where the
   tab is from the state copied with it: a book tab at the book read last (`selectedBookId`; the destination keeps the
-  book it was opened with) with no line, end line, notes or shnayim mikra of its own, which would win over the state's
+  book it was opened with) with no line, end line, notes, shnayim mikra or daf view of its own, which would win over the state's
   place; a search tab with the global scope and base books (its scope would replace the state's,
   `seedNavigationScope`); any other tab as it is.
 - **Reached from:** `DesktopManager.kt` (`duplicateTab`).
@@ -10156,7 +10159,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/study/StudyWidget.kt`
 
 - **Feature:** Daily study plans.
-- **Size:** 561 lines.
+- **Size:** 563 lines.
 - **What:** the Home widget `StudyWidget` ("הלימוד שלי", 6×4 cells, from 4×3 to 12×8) and its card `StudyCard`: a row
   for each plan with the box ticked once the day's part is learnt, the book, the part, its pace, its day of study and a
   bar of how far into the book it reaches, a pencil on hover to edit it, and "+ תוכנית חדשה"; `shownPlan` reads a plan's
@@ -10185,6 +10188,7 @@ its book or category is found in one field as the search's bar finds them, with 
   beside the history's opens `StudyStopWindow` (`stoppedPlan`, composed in `Detached`).
   The card's box and the chips beside it are one mark that goes round (`DayMark`: ticked, a dash, empty), and takes no more room than the box did; `onDone` and the chips are gone (`StudyCard` takes `onReport` alone);
   `ShownPlan.notes`.
+- **Daf view:** a portion of a Bavli tractate opens in its daf (`TabsDestination.BookContent.dafView`) when the view last chosen in a tab was the daf (`AppSettings.isLastViewDaf`).
 - **Reached from:** the widget registry (`availableHomeWidgets`, generated by `:widgetprocessor` from every `HomeWidget`
   object).
 - **Follows:** Zayit's `ShnayimMikraWidget` (a tick per part of the day, a click that opens it marked, the shown date),
@@ -10506,11 +10510,11 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/HomeParts.kt`
 
 - **Feature:** The page's parts as widgets (the study upgrade's request 9 and its follow-up).
-- **Size:** 210 lines.
+- **Size:** 257 lines.
 - **What:** the Home's big name (`LogoWidget`, "home_logo"), book shortcuts (`ShortcutsWidget`, "home_shortcuts") and search bar (`SearchBarWidget`, "search_bar") as widgets of the grid, so that they are
   placed, moved, resized, removed and added again from the gallery by the layout that exists (`HomeWidgetsLayout`; the list of widgets finds them, `widgetprocessor`). `withHomeParts` puts them at the top of a layout
   with none (the shortcuts across the grid, the name and the bar in the middle: one row, three, one), the widgets moved down by their rows; `decodeHomeLayout` does it for a layout saved without `HOME_PARTS_MARK`;
-  `HomeParts` and `homeParts` carry the page's search state, callbacks and event to them; `shortcutLines` and `shortcutsHeight` give the shortcuts' height from the width. The gallery shows each as a named card.
+  `HomeParts` and `homeParts` carry the page's search state, callbacks and event to them; `shortcutLines` and `shortcutsHeight` give the shortcuts' height from the width. The gallery shows each as a named card. The shortcuts have a menu item "קיצורים" with a check mark for each button (`ShortcutsSettings.hidden`, none hidden by default; the last one shown stays); the height follows the buttons shown (`applySettings`, `heightAt`).
 - **Reached from:** `HomeView.kt`, `HomeWidgetsLayout.kt`, the gallery and the layout, as every widget.
 - **Follows:** `StudyWidget.kt`'s state kept for the Home (`WeakHashMap`); `UnifiedSearchBar`, `CatalogRow` and `LogoImage` as the page used them.
 - **Tests:** `HomePartsTest`.
@@ -10520,9 +10524,9 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/HomePartsTest.kt`
 
 - **Feature:** The page's parts as widgets.
-- **Size:** 92 lines.
+- **Size:** 100 lines.
 - **What:** a Home with no layout saved has the parts at the top and the widgets below, with the name hidden two rows; a layout saved before gets them and one saved since is as it is; a part saved and read back;
-  one removed, added again, moved and resized; their areas within their limits; the shortcuts' lines by width.
+  one removed, added again, moved and resized; their areas within their limits; the shortcuts' lines by width and by how many are shown.
 - **Reached from:** the JVM tests.
 - **Follows:** `HomeWidgetsLayoutTest`.
 - **Tests:** it is one (unit).
@@ -10548,6 +10552,41 @@ its book or category is found in one field as the search's bar finds them, with 
 - **Follows:** `StudyHistory.kt`'s window.
 - **Tests:** `StudyHistorySelectionTest` (the choosing), `StudyScheduleTest` (the books' progress); not run or seen: the build was not available when it was written.
 - **Notes:** the Hebrew texts are literals in Kotlin, as in Pardes's other widgets.
+
+### The last view kept, and the shortcuts chosen
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/state/StateKeys.kt`
+
+- **Change:** modified, +1 −0 lines. Feature: The last view kept.
+- **Why:** a tab opened in the daf needs a key in its saved state, as shnayim mikra has.
+- **What:**
+  - `DAF_VIEW`, the key of a tab opened in its daf, beside `SHNAYIM_MIKRA`.
+- **Kind:** Pardes feature hook.
+- **Merge risk:** small: one constant.
+- **Smaller:** already minimal.
+- **Tests:** none of its own.
+
+#### `navigation/src/commonMain/kotlin/io/github/kdroidfilter/seforim/tabs/TabsDestination.kt`
+
+- **Change:** modified, +2 −0 lines. Feature: The last view kept.
+- **Why:** the study plans' portion opens in the daf when that was the view last chosen.
+- **What:**
+  - `BookContent.dafView` (false by default), a book opened in its daf, beside `shnayimMikra`; a session saved before decodes with it false.
+- **Kind:** Pardes feature hook.
+- **Merge risk:** small: a field with a default at the end of a data class.
+- **Smaller:** already minimal.
+- **Tests:** none of its own.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/ui/panels/bookcontent/components/CatalogRow.kt`
+
+- **Change:** modified, +69 −41 lines. Feature: The shortcuts chosen.
+- **Why:** the Home's user can leave shortcuts out of the row (the shortcuts widget's menu).
+- **What:**
+  - `CATALOG_SHORTCUTS`, the seven shortcuts' keys and names, and a `hidden` parameter (none by default, as before) that leaves out those named; each button is in an `if`.
+- **Kind:** Pardes feature hook.
+- **Merge risk:** small to medium: the buttons are re-indented inside their `if`s, which a Zayit change to the row conflicts with.
+- **Smaller:** a loop over the specs would keep the lines as they were, but the buttons' own arguments differ.
+- **Tests:** none of its own.
 
 ### The Home's acrylic background
 

@@ -46,6 +46,7 @@ import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.StudyStats
 import io.github.kdroidfilter.seforimapp.core.study.nextReport
 import io.github.kdroidfilter.seforimapp.core.study.shownReport
+import io.github.kdroidfilter.seforimapp.features.bookcontent.daf.isBavli
 import io.github.kdroidfilter.seforimapp.features.home.widgets.CellSpan
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidget
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsState
@@ -343,6 +344,7 @@ internal object StudyWidget : HomeWidget {
                                 tabId = UUID.randomUUID().toString(),
                                 lineId = lineId,
                                 endLineId = endLineId,
+                                dafView = book.isBavli && graph.appSettings.isLastViewDaf(),
                             ),
                         )
                     }
