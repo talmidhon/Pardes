@@ -169,6 +169,14 @@ CREATE TABLE IF NOT EXISTS study_plan_stop (
     PRIMARY KEY (planId, day)
 );
 
+-- A note the user wrote on a day of a plan; a day with none has no row.
+CREATE TABLE IF NOT EXISTS study_plan_note (
+    planId INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    PRIMARY KEY (planId, day)
+);
+
 selectMeta:
 SELECT * FROM study_plan_meta;
 
@@ -268,3 +276,15 @@ DELETE FROM study_plan_stop WHERE planId = :planId AND day = :day;
 
 deleteStopsOf:
 DELETE FROM study_plan_stop WHERE planId = :planId;
+
+selectNotesOf:
+SELECT * FROM study_plan_note WHERE planId = :planId;
+
+saveNote:
+INSERT OR REPLACE INTO study_plan_note(planId, day, note) VALUES (:planId, :day, :note);
+
+deleteNote:
+DELETE FROM study_plan_note WHERE planId = :planId AND day = :day;
+
+deleteNotesOf:
+DELETE FROM study_plan_note WHERE planId = :planId;

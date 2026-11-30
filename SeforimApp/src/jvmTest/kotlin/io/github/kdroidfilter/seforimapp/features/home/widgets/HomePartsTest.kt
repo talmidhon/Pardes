@@ -9,39 +9,68 @@ import kotlin.test.assertTrue
 /** The Home's search bar and book shortcuts: above the widgets as they were, or on the grid like a widget. */
 class HomePartsTest {
     @Test
-    fun `the default layout and a layout saved before have neither part, so they stay above the widgets`() {
-        assertTrue(decodeLayout(null).none { it.widget.id in HOME_PART_IDS })
-        val saved = decodeLayout(encodeLayout(homeWidgets))
-        assertEquals(homeWidgets, saved)
-        assertTrue(saved.none { it.widget.id in HOME_PART_IDS })
+    fun `a Home with no layout saved has the parts at the top and the widgets below them`() {
+        val layout = decodeHomeLayout(null, logoShown = true)
+        assertEquals(CellRect(0, 0, HOME_GRID_COLUMNS, 1), layout.first { it.widget.id == "home_shortcuts" }.cell)
+        assertEquals(CellRect(4, 1, 12, 3), layout.first { it.widget.id == "home_logo" }.cell)
+        assertEquals(CellRect(4, 4, 12, 1), layout.first { it.widget.id == "search_bar" }.cell)
+        // The widgets as they were, five rows down
+        assertEquals(homeWidgets.map { it.cell.y + 5 }, layout.filterNot { it.widget.id in HOME_PART_IDS }.map { it.cell.y })
+        assertTrue(layout.all { p -> layout.none { it !== p && it.cell.overlaps(p.cell) } })
     }
 
     @Test
-    fun `a part on the grid is saved and read back with its area`() {
-        val layout = homeWidgets.map { it.copy(cell = it.cell.at(it.cell.x, it.cell.y + 3)) } +
-            WidgetPlacement(ShortcutsWidget, CellRect(0, 0, 20, 1)) +
-            WidgetPlacement(SearchBarWidget, CellRect(4, 1, 12, 2))
-        val read = decodeLayout(encodeLayout(layout))
-        assertEquals(CellRect(0, 0, 20, 1), read.first { it.widget.id == "home_shortcuts" }.cell)
-        assertEquals(CellRect(4, 1, 12, 2), read.first { it.widget.id == "search_bar" }.cell)
+    fun `with the big name hidden the parts take two rows`() {
+        val layout = decodeHomeLayout(null, logoShown = false)
+        assertTrue(layout.none { it.widget.id == "home_logo" })
+        assertEquals(CellRect(4, 1, 12, 1), layout.first { it.widget.id == "search_bar" }.cell)
+        assertEquals(homeWidgets.map { it.cell.y + 2 }, layout.filterNot { it.widget.id in HOME_PART_IDS }.map { it.cell.y })
     }
 
     @Test
-    fun `a part is added to the grid as a widget is, and removed back above the widgets`() {
+    fun `a layout saved before the parts were widgets gets them at the top, and one saved since is as it is`() {
+        val before = "zmanim@0,0,13,4;earth@13,0,7,4"
+        assertTrue(decodeHomeLayout(before, true).any { it.widget.id == "search_bar" })
+        // Saved by the Home since: the mark says what is there is all there is, a part removed stays removed
+        val since = encodeLayout(homeWidgets)
+        assertTrue(since.endsWith(HOME_PARTS_MARK))
+        assertEquals(homeWidgets, decodeHomeLayout(since, true))
+        assertEquals(homeWidgets, decodeLayout(since))
+    }
+
+    @Test
+    fun `a part is saved and read back with its area`() {
+        val layout = homeWidgets +
+            WidgetPlacement(ShortcutsWidget, CellRect(0, 9, 20, 1)) +
+            WidgetPlacement(LogoWidget, CellRect(2, 10, 8, 2)) +
+            WidgetPlacement(SearchBarWidget, CellRect(4, 12, 12, 2))
+        val read = decodeHomeLayout(encodeLayout(layout), true)
+        assertEquals(CellRect(0, 9, 20, 1), read.first { it.widget.id == "home_shortcuts" }.cell)
+        assertEquals(CellRect(2, 10, 8, 2), read.first { it.widget.id == "home_logo" }.cell)
+        assertEquals(CellRect(4, 12, 12, 2), read.first { it.widget.id == "search_bar" }.cell)
+    }
+
+    @Test
+    fun `a part is removed and added again as a widget is, and moved and resized`() {
         val appSettings = testAppSettings()
         val layout = HomeWidgetsLayout(appSettings)
-        appSettings.setHomeWidgetsLayout(encodeLayout(homeWidgets))
-        layout.add(SearchBarWidget)
         assertTrue(layout.current().any { it.widget.id == "search_bar" })
-        assertTrue(layout.current().none { it.widget.id == "home_shortcuts" })
-        layout.remove(SearchBarWidget)
-        assertTrue(layout.current().none { it.widget.id in HOME_PART_IDS })
+        val removed = layout.remove(SearchBarWidget)!!
+        assertTrue(layout.current().none { it.widget.id in setOf("search_bar") })
+        layout.restore(removed)
+        assertTrue(layout.current().any { it.widget.id == "search_bar" })
+        layout.remove(LogoWidget)
+        assertTrue(layout.current().none { it.widget.id == "home_logo" })
+        layout.add(LogoWidget)
+        assertTrue(layout.current().any { it.widget.id == "home_logo" })
+        layout.place(SearchBarWidget, CellRect(2, 30, 16, 2))
+        assertEquals(CellRect(2, 30, 16, 2), layout.current().first { it.widget.id == "search_bar" }.cell)
     }
 
     @Test
     fun `the parts' areas are within their limits on the grid, whatever the width`() {
         val pitch = CellPitch(MAX_GRID_WIDTH)
-        for (part in listOf(SearchBarWidget, ShortcutsWidget)) {
+        for (part in listOf(SearchBarWidget, ShortcutsWidget, LogoWidget)) {
             val area = part.clamp(CellRect(0, 0, part.defaultSpan.w, part.defaultSpan.h), pitch)
             assertTrue(area.w >= part.minSpan.w && area.right <= HOME_GRID_COLUMNS, part.id)
             assertTrue(area.h >= part.minRows(area.w, pitch), part.id)

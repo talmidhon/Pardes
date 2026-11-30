@@ -1,12 +1,9 @@
 package io.github.kdroidfilter.seforimapp.features.home.widgets.study
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +44,8 @@ import io.github.kdroidfilter.seforimapp.core.study.PlanState
 import io.github.kdroidfilter.seforimapp.core.study.StudyClock
 import io.github.kdroidfilter.seforimapp.core.study.StudyPlan
 import io.github.kdroidfilter.seforimapp.core.study.StudyStats
-import io.github.kdroidfilter.seforimapp.core.study.TrackingMode
+import io.github.kdroidfilter.seforimapp.core.study.nextReport
+import io.github.kdroidfilter.seforimapp.core.study.shownReport
 import io.github.kdroidfilter.seforimapp.features.home.widgets.CellSpan
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidget
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsState
@@ -64,7 +62,6 @@ import io.github.kdroidfilter.seforimlibrary.dao.repository.SeforimRepository
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.jewel.foundation.theme.JewelTheme
-import org.jetbrains.jewel.ui.component.Checkbox
 import org.jetbrains.jewel.ui.component.Icon
 import org.jetbrains.jewel.ui.component.IconButton
 import org.jetbrains.jewel.ui.component.Text
@@ -107,6 +104,7 @@ internal data class ShownPlan(
     val isToday: Boolean = true,
     val stops: Map<LocalDate, Int> = emptyMap(),
     val unitsBefore: Long = 0,
+    val notes: Map<LocalDate, String> = emptyMap(),
 )
 
 /** [plan]'s book in this library: by its id while it has the same title, else by its title. */
@@ -172,6 +170,7 @@ internal suspend fun SeforimRepository.shownPlan(
     now: LocalDateTime = LocalDateTime.now(),
     clock: StudyClock = StudyClock.Midnight,
     stops: Map<LocalDate, Int> = emptyMap(),
+    notes: Map<LocalDate, String> = emptyMap(),
 ): ShownPlan {
     val missing = ShownPlan(plan, null, UnitName("יחידה", "יחידות"), emptyList(), DayPart.Finished, found = false)
     val book: Book?
@@ -228,6 +227,7 @@ internal suspend fun SeforimRepository.shownPlan(
         isToday = shownDay == today,
         stops = stops,
         unitsBefore = unitsBefore,
+        notes = notes,
         history = history,
         stats = statsOf(history),
     )
@@ -312,12 +312,11 @@ internal object StudyWidget : HomeWidget {
                     store.plans().map {
                         val now = state.studyNow(it.dayChange)
                         val clock = state.studyClock(it.dayChange)
-                        graph.repository.shownPlan(it, day, inIsrael, store.reportsOf(it.id), now, clock, store.stopsOf(it.id))
+                        val stops = store.stopsOf(it.id)
+                        graph.repository.shownPlan(it, day, inIsrael, store.reportsOf(it.id), now, clock, stops, store.notesOf(it.id))
                     }
                 }.getOrNull() ?: emptyList()
         }
-        // Each plan's mark on the day, or on its period's first day for a part of several days (request 64 of stage 3)
-        val done = plans.orEmpty().filter { it.report == DayReport.DONE }.mapTo(HashSet()) { it.plan.id }
         val shown = plans ?: return WidgetCardLoading(modifier)
         val scope = rememberCoroutineScope()
 
@@ -325,9 +324,7 @@ internal object StudyWidget : HomeWidget {
         fun dayOf(plan: StudyPlan) = shown.firstOrNull { it.plan.id == plan.id }?.day ?: day
         StudyCard(
             plans = shown,
-            done = done,
             today = day == LocalDate.now(),
-            onDone = { plan, checked -> scope.launch { store.setDone(plan.id, markDay(plan, dayOf(plan)), checked) } },
             onReport = { plan, report -> scope.launch { store.setReport(plan.id, markDay(plan, dayOf(plan)), report) } },
             onHistory = { state.viewedPlan.value = it },
             onStop = { state.stoppedPlan.value = it },
@@ -376,9 +373,7 @@ internal object StudyWidget : HomeWidget {
 @Composable
 internal fun StudyCard(
     plans: List<ShownPlan>,
-    done: Set<Long>,
     today: Boolean,
-    onDone: (StudyPlan, Boolean) -> Unit,
     onOpen: (ShownPlan) -> Unit,
     onEdit: (StudyPlan) -> Unit,
     onNew: () -> Unit,
@@ -407,7 +402,7 @@ internal fun StudyCard(
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 plans.forEach { plan ->
-                    PlanRow(plan, plan.plan.id in done, today && plan.isToday, accent, onDone, onOpen, onEdit, onReport, onHistory, onStop)
+                    PlanRow(plan, today && plan.isToday, accent, onOpen, onEdit, onReport, onHistory, onStop)
                 }
             }
             HoverBox(onClick = onNew, modifier = Modifier.testTag("study-new-plan")) {
@@ -427,10 +422,8 @@ internal fun StudyCard(
 @Composable
 private fun PlanRow(
     plan: ShownPlan,
-    isDone: Boolean,
     today: Boolean,
     accent: androidx.compose.ui.graphics.Color,
-    onDone: (StudyPlan, Boolean) -> Unit,
     onOpen: (ShownPlan) -> Unit,
     onEdit: (StudyPlan) -> Unit,
     onReport: (StudyPlan, DayReport?) -> Unit,
@@ -439,6 +432,10 @@ private fun PlanRow(
 ) {
     val info = JewelTheme.globalColors.text.info
     val part = plan.part
+    // The day's mark as it shows, and where it goes next: ticked, a dash, empty (see nextReport)
+    val mode = plan.plan.trackingOn(plan.day ?: LocalDate.now())
+    val mark = shownReport(plan.report, mode)
+    val isDone = mark == DayReport.DONE
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     Row(
@@ -449,11 +446,11 @@ private fun PlanRow(
             .testTag("study-plan-${plan.plan.id}"),
         verticalAlignment = Alignment.Top,
     ) {
-        Checkbox(
-            checked = isDone,
-            onCheckedChange = { onDone(plan.plan, it) },
+        DayMark(
+            state = mark,
             enabled = part is DayPart.Part,
-            modifier = Modifier.padding(top = 2.dp),
+            onClick = { onReport(plan.plan, nextReport(plan.report, mode)) },
+            modifier = Modifier.padding(top = 2.dp).testTag("study-mark-${plan.plan.id}"),
         )
         HoverBox(
             onClick = if (plan.held != null) ({ onOpen(plan) }) else null,
@@ -490,7 +487,6 @@ private fun PlanRow(
                 }
             }
         }
-        ReportChips(plan, accent, onReport)
         // Where an evolving plan's day stopped: the next day goes on from there
         if (plan.plan.evolving && part is DayPart.Part) {
             IconButton(
@@ -562,55 +558,4 @@ private fun statsText(plan: ShownPlan): String? {
     val stats = plan.stats ?: return null
     val rate = stats.ratePercent ?: return null
     return "רצף ${stats.currentStreak} · עמידה ביעד $rate%"
-}
-
-/**
- * What a plan's day can be reported as besides done (the box beside it): partly done, and, unless only the days done are
- * reported, not done; pressed again, a report is taken back.
- */
-@Composable
-private fun ReportChips(
-    plan: ShownPlan,
-    accent: Color,
-    onReport: (StudyPlan, DayReport?) -> Unit,
-) {
-    val id = plan.plan.id
-    val reportable = plan.part is DayPart.Part
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ReportChip("½", plan.report == DayReport.PARTIAL, accent, reportable, "study-partial-$id") {
-                onReport(plan.plan, if (plan.report == DayReport.PARTIAL) null else DayReport.PARTIAL)
-            }
-            if (plan.plan.tracking != TrackingMode.POSITIVE) {
-                ReportChip("✗", plan.report == DayReport.NOT_DONE, accent, reportable, "study-missed-$id") {
-                    onReport(plan.plan, if (plan.report == DayReport.NOT_DONE) null else DayReport.NOT_DONE)
-                }
-            }
-        }
-    }
-}
-
-/** A day's report as a round button: full in the accent while it is the one reported. */
-@Composable
-internal fun ReportChip(
-    label: String,
-    chosen: Boolean,
-    accent: Color,
-    enabled: Boolean,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .size(22.dp)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .background(if (chosen) accent else Color.Transparent)
-            .border(1.dp, if (chosen) accent else JewelTheme.globalColors.borders.normal, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, fontSize = 12.sp, color = if (chosen) Color.White else JewelTheme.globalColors.text.normal)
-    }
 }

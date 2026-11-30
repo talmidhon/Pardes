@@ -192,6 +192,30 @@ fun dayOutcome(
         else -> DayOutcome.UNREPORTED
     }
 
+/** What a day with no report shows as: done where only the days missed are reported, not done where the days done are, or all. */
+fun defaultReport(mode: TrackingMode): DayReport = if (mode == TrackingMode.NEGATIVE) DayReport.DONE else DayReport.NOT_DONE
+
+/** What a day shows as: what was reported, else what [mode] reads a day with no report as. */
+fun shownReport(
+    report: DayReport?,
+    mode: TrackingMode,
+): DayReport = report ?: defaultReport(mode)
+
+/**
+ * The report a click on a day's mark makes, going round: done, then partly done, then not done, then done again; a day with no
+ * report starts from what its [mode] shows it as (done for the days missed alone, else not done), so a day shown done goes to
+ * partly, to not done and back, and one shown not done goes to done, to partly and back.
+ */
+fun nextReport(
+    report: DayReport?,
+    mode: TrackingMode,
+): DayReport =
+    when (shownReport(report, mode)) {
+        DayReport.DONE -> DayReport.PARTIAL
+        DayReport.PARTIAL -> DayReport.NOT_DONE
+        DayReport.NOT_DONE -> DayReport.DONE
+    }
+
 /** Which days of a plan's history are listed: all of them, or those of one kind. */
 enum class HistoryFilter {
     /** Every day the plan counted or paused. */

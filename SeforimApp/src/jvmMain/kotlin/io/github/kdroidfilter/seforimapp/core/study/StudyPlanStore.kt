@@ -238,6 +238,7 @@ class StudyPlanStore(
                 queries.deleteDayChange(id)
                 queries.deleteEvolving(id)
                 queries.deleteStopsOf(id)
+                queries.deleteNotesOf(id)
                 queries.deletePausesOf(id)
                 queries.deleteBooksOf(id)
                 queries.deleteMeta(id)
@@ -315,6 +316,23 @@ class StudyPlanStore(
                     if (report != null) queries.saveReport(planId, day.toEpochDay(), report.code)
                 }
             }
+            _revision.update { it + 1 }
+        }
+
+    /** The notes written on plan [planId]'s days, by day. */
+    suspend fun notesOf(planId: Long): Map<LocalDate, String> =
+        withContext(Dispatchers.IO) {
+            queries.selectNotesOf(planId).executeAsList().associate { LocalDate.ofEpochDay(it.day) to it.note }
+        }
+
+    /** Writes [note] on plan [planId]'s [day], replacing the one there; a blank one takes the note away. */
+    suspend fun setNote(
+        planId: Long,
+        day: LocalDate,
+        note: String,
+    ): Unit =
+        withContext(Dispatchers.IO) {
+            if (note.isBlank()) queries.deleteNote(planId, day.toEpochDay()) else queries.saveNote(planId, day.toEpochDay(), note.trim())
             _revision.update { it + 1 }
         }
 

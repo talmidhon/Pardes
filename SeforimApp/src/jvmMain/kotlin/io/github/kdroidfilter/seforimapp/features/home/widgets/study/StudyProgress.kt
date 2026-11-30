@@ -21,6 +21,30 @@ internal data class HistoryDay(
     val day: LocalDate get() = calendar.day
 }
 
+/** How far a book of a plan has come: [done] of its [total] units, counted in the range the plan studies. */
+internal data class BookProgress(
+    val bookId: Long,
+    val done: Int,
+    val total: Int,
+)
+
+/**
+ * The books of [units] (the plan's range) in the order they come, each with how many of its units were done when [unitsDone]
+ * units were, counted from [startIndex] and, for a plan that starts again, round the range.
+ */
+internal fun bookProgress(
+    units: List<StudyUnit>,
+    startIndex: Int,
+    unitsDone: Long,
+    restart: Boolean,
+): List<BookProgress> {
+    if (units.isEmpty()) return emptyList()
+    val room = if (restart) units.size else units.size - startIndex
+    val count = unitsDone.coerceIn(0L, room.toLong()).toInt()
+    val done = (0 until count).map { units[(startIndex + it) % units.size].bookId }.groupingBy { it }.eachCount()
+    return units.map { it.bookId }.distinct().map { id -> BookProgress(id, done[id] ?: 0, units.count { it.bookId == id }) }
+}
+
 /**
  * Every day of [plan] from its first through [now]'s, in order, each with its outcome: by what was reported, else by the
  * plan's tracking mode on that day ([StudyPlan.trackingOn]: a later change of the mode leaves the days before it as they

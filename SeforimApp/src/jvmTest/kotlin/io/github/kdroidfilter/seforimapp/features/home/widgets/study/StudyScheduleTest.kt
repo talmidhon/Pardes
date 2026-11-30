@@ -243,6 +243,19 @@ class StudyScheduleTest {
     }
 
     @Test
+    fun `each book of the range shows how many of its units were done`() {
+        // Two books of 3 and 2 units, the plan starting at the second unit of the first
+        val units = listOf(1L, 1L, 1L, 2L, 2L).map { StudyUnit(it, 1, listOf("u$it"), null, bookId = it) }
+        assertEquals(listOf(BookProgress(1, 0, 3), BookProgress(2, 0, 2)), bookProgress(units, 0, 0, restart = false))
+        assertEquals(listOf(BookProgress(1, 2, 3), BookProgress(2, 0, 2)), bookProgress(units, 0, 2, restart = false))
+        assertEquals(listOf(BookProgress(1, 3, 3), BookProgress(2, 1, 2)), bookProgress(units, 0, 4, restart = false))
+        assertEquals(listOf(BookProgress(1, 2, 3), BookProgress(2, 2, 2)), bookProgress(units, 1, 99, restart = false))
+        // Starting again, the units done go round the range
+        assertEquals(listOf(BookProgress(1, 3, 3), BookProgress(2, 2, 2)), bookProgress(units, 0, 99, restart = true))
+        assertEquals(emptyList(), bookProgress(emptyList(), 0, 5, restart = true))
+    }
+
+    @Test
     fun `a plan with a goal is reckoned as before, even with stops marked`() {
         val fixed = plan(perDay = 2)
         assertEquals(listOf(2, 3), indexes(part(fixed, first.plusDays(1))))

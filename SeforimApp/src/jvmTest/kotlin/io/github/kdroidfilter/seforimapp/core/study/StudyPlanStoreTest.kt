@@ -402,4 +402,20 @@ class StudyPlanStoreTest {
             val again = store.save(tehillim)
             assertEquals(false, store.plans().single { it.id == again }.evolving)
         }
+
+    @Test
+    fun `a note is written on a day, replaced, and taken away by a blank one, and goes with the plan`() =
+        runBlocking {
+            val id = store.save(tehillim)
+            val day = now.minusDays(2)
+            store.setNote(id, day, "  למדתי עם חברותא  ")
+            assertEquals(mapOf(day to "למדתי עם חברותא"), store.notesOf(id))
+            store.setNote(id, day, "דילגתי על פרק כה")
+            assertEquals(mapOf(day to "דילגתי על פרק כה"), store.notesOf(id))
+            store.setNote(id, now, "הערה")
+            store.setNote(id, day, "   ")
+            assertEquals(mapOf(now to "הערה"), store.notesOf(id))
+            store.delete(id)
+            assertEquals(emptyMap(), store.notesOf(id))
+        }
 }

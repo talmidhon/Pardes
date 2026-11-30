@@ -1,43 +1,45 @@
 package io.github.kdroidfilter.seforimapp.features.home.widgets
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.kdroidfilter.seforimapp.features.bookcontent.BookContentEvent
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.components.CatalogRow
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.views.HomeSearchCallbacks
+import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.views.LogoImage
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.views.UnifiedSearchBar
 import io.github.kdroidfilter.seforimapp.features.search.NextSearchModeSwitch
 import io.github.kdroidfilter.seforimapp.features.search.SearchHomeUiState
+import io.github.kdroidfilter.seforimapp.features.settings.display.HomeLogoSettings
+import io.github.kdroidfilter.seforimapp.framework.di.LocalAppGraph
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
 import seforimapp.seforimapp.generated.resources.Res
+import seforimapp.seforimapp.generated.resources.home_widget_name_logo
 import seforimapp.seforimapp.generated.resources.home_widget_name_search_bar
 import seforimapp.seforimapp.generated.resources.home_widget_name_shortcuts
 import java.util.WeakHashMap
 import kotlin.math.ceil
 
-// Pardes (the history's upgrade, request 9): the Home's search bar and its book shortcuts (תנ"ך, משנה…) can be placed on the
-// widgets' grid, moved, resized and put back as the widgets are. While one is not on the grid, it is where it always was, above
-// the widgets, so the Home as it is by default, and any layout saved before, look as they did. On the grid it is a widget of
-// the layout like the others (HomeWidgetsLayout: saved, moved, resized, removed); removed, it is above the widgets again.
+// Pardes (the history's upgrade, request 9 and its follow-up): the Home's big name, its book shortcuts (תנ"ך, משנה…) and its
+// search bar are widgets of the grid like the others: placed, moved, resized, removed and added again from the gallery by the
+// layout that exists (HomeWidgetsLayout). A Home with no layout saved, or one saved before they were widgets, gets them at the top
+// (withHomeParts), where they always were, and the widgets below; a layout saved since says by its mark (HOME_PARTS_MARK) that what
+// it holds is all there is, so one removed stays removed.
 
 /** What the Home page gives the parts that are not cards: the search bar's state and its callbacks, and the shortcuts' event. */
 internal class HomeParts(
@@ -51,15 +53,51 @@ private val partsOf = WeakHashMap<HomeWidgetsState, MutableState<HomeParts?>>()
 
 internal val HomeWidgetsState.homeParts: MutableState<HomeParts?> get() = partsOf.getOrPut(this) { mutableStateOf(null) }
 
-/** The ids of the widgets that are parts of the page, not cards: they are above the widgets until put on the grid. */
-internal val HOME_PART_IDS = setOf("search_bar", "home_shortcuts")
+/** The ids of the widgets that are parts of the page, not cards. */
+internal val HOME_PART_IDS = setOf("home_logo", "home_shortcuts", "search_bar")
 
-/** The search bar, on the grid: its width as the page's, at most 600 dp, scrolling inside its area if what it holds (the scopes chosen) is taller. */
+/** The entry a saved layout ends with once the page's parts are widgets of it: what it holds is all there is. */
+internal const val HOME_PARTS_MARK = "home_parts@2"
+
+/**
+ * [layout] under the page's parts: the shortcuts across the grid, the big name (with [logoShown]) and the search bar in the
+ * middle, one row, three and one, as the page had them above the widgets; the widgets moved down by their rows.
+ */
+internal fun withHomeParts(
+    layout: List<WidgetPlacement>,
+    logoShown: Boolean,
+): List<WidgetPlacement> {
+    val middle = (HOME_GRID_COLUMNS - PART_MIDDLE_WIDTH) / 2
+    var row = 0
+    val parts = mutableListOf(WidgetPlacement(ShortcutsWidget, CellRect(0, row++, HOME_GRID_COLUMNS, 1)))
+    if (logoShown) {
+        parts += WidgetPlacement(LogoWidget, CellRect(middle, row, PART_MIDDLE_WIDTH, LOGO_ROWS))
+        row += LOGO_ROWS
+    }
+    parts += WidgetPlacement(SearchBarWidget, CellRect(middle, row++, PART_MIDDLE_WIDTH, 1))
+    return parts + layout.map { it.copy(cell = it.cell.at(it.cell.x, it.cell.y + row)) }
+}
+
+/** The layout saved as [raw] as the Home shows it: with the page's parts at the top unless the layout was saved with them. */
+internal fun decodeHomeLayout(
+    raw: String?,
+    logoShown: Boolean,
+): List<WidgetPlacement> {
+    val layout = decodeLayout(raw)
+    return if (raw != null && HOME_PARTS_MARK in raw) layout else withHomeParts(layout, logoShown)
+}
+
+private const val PART_MIDDLE_WIDTH = 12
+private const val LOGO_ROWS = 3
+private const val LOGO_ASPECT = 1556f / 715f
+private val LOGO_MAX_WIDTH = 450.dp
+
+/** The search bar: as wide as its area, centred in it, scrolling inside it if what it holds (the scopes chosen) is taller. */
 internal object SearchBarWidget : HomeWidget {
     override val id = "search_bar"
     override val title = Res.string.home_widget_name_search_bar
-    override val defaultSpan = CellSpan(12, 2)
-    override val minSpan = CellSpan(8, 2)
+    override val defaultSpan = CellSpan(12, 1)
+    override val minSpan = CellSpan(6, 1)
     override val maxSpan = CellSpan(HOME_GRID_COLUMNS, 3)
 
     @Composable
@@ -68,14 +106,41 @@ internal object SearchBarWidget : HomeWidget {
         modifier: Modifier,
     ) {
         val parts = state.homeParts.value ?: return
-        Box(modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = SEARCH_MAX_WIDTH).fillMaxWidth()) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.verticalScroll(rememberScrollState()).widthIn(max = SEARCH_MAX_WIDTH).fillMaxWidth()) {
                 UnifiedSearchBar(
                     searchUi = parts.searchUi,
                     searchCallbacks = parts.searchCallbacks,
                     trailing = { NextSearchModeSwitch() },
                 )
             }
+        }
+    }
+
+    @Composable
+    override fun Preview(
+        state: HomeWidgetsState,
+        modifier: Modifier,
+    ) = PartPreview(title, modifier)
+}
+
+/** The big name: as large as its area allows, in the logo's proportions, at most as wide as the page showed it. Hidden by Settings › תצוגה. */
+internal object LogoWidget : HomeWidget {
+    override val id = "home_logo"
+    override val title = Res.string.home_widget_name_logo
+    override val defaultSpan = CellSpan(12, LOGO_ROWS)
+    override val minSpan = CellSpan(4, 2)
+    override val maxSpan = CellSpan(HOME_GRID_COLUMNS, 4)
+
+    @Composable
+    override fun Content(
+        state: HomeWidgetsState,
+        modifier: Modifier,
+    ) {
+        val shown by LocalAppGraph.current.appSettings.flow(HomeLogoSettings.shown).collectAsState()
+        if (!shown) return
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            LogoImage(modifier = Modifier.widthIn(max = LOGO_MAX_WIDTH).aspectRatio(LOGO_ASPECT))
         }
     }
 
@@ -142,20 +207,4 @@ internal fun shortcutLines(width: Float): Int {
 internal fun shortcutsHeight(width: Float): Float {
     val lines = shortcutLines(width)
     return 2 * SHORTCUT_PADDING + lines * SHORTCUT_HEIGHT + (lines - 1) * SHORTCUT_GAP
-}
-
-/** While the widgets are edited, a part still above them offers to go onto the grid: where the widgets are moved. */
-@Composable
-internal fun BoxScope.MoveToGridButton(
-    state: HomeWidgetsState,
-    widget: HomeWidget,
-) {
-    if (!state.editingWidgets) return
-    val accent = rememberAccentColor(JewelTheme.isDark)
-    HoverBox(
-        onClick = { state.layout.add(widget) },
-        modifier = Modifier.align(Alignment.TopStart).offset(y = (-12).dp).testTag("home-part-move-${widget.id}"),
-    ) {
-        Text("הזז ללוח הווידג'טים", fontSize = 12.sp, color = accent, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-    }
 }

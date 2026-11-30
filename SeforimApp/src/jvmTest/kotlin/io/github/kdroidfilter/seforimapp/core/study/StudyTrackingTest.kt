@@ -181,4 +181,21 @@ class StudyTrackingTest {
         assertEquals(listOf(days[2]), daysBetween(days, days[2], days[2]))
         assertEquals(emptyList(), daysBetween(days, days[2], today.plusDays(9)))
     }
+
+    @Test
+    fun `a day's mark goes round done, partly, not done, from what its mode shows it as`() {
+        // Where the days done are reported, a day with no report is empty: a click makes it done, then partly, then empty again
+        assertEquals(DayReport.DONE, nextReport(null, TrackingMode.POSITIVE))
+        assertEquals(DayReport.PARTIAL, nextReport(DayReport.DONE, TrackingMode.POSITIVE))
+        assertEquals(DayReport.NOT_DONE, nextReport(DayReport.PARTIAL, TrackingMode.POSITIVE))
+        assertEquals(DayReport.DONE, nextReport(DayReport.NOT_DONE, TrackingMode.POSITIVE))
+        // Where the days missed are, it starts done: partly, then not done, then done again
+        assertEquals(DayReport.DONE, shownReport(null, TrackingMode.NEGATIVE))
+        assertEquals(DayReport.PARTIAL, nextReport(null, TrackingMode.NEGATIVE))
+        assertEquals(DayReport.NOT_DONE, nextReport(DayReport.PARTIAL, TrackingMode.NEGATIVE))
+        assertEquals(DayReport.DONE, nextReport(DayReport.NOT_DONE, TrackingMode.NEGATIVE))
+        // All of them: it starts empty, as where the days done are
+        assertEquals(DayReport.NOT_DONE, shownReport(null, TrackingMode.FULL))
+        assertEquals(DayReport.DONE, nextReport(null, TrackingMode.FULL))
+    }
 }

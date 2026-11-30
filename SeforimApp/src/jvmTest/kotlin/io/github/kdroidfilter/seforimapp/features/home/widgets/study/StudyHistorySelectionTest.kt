@@ -4,8 +4,6 @@ import io.github.kdroidfilter.seforimapp.core.study.DayOutcome
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /** The days chosen in a plan's history, and which of them can be reported or paused. */
 class StudyHistorySelectionTest {
@@ -13,35 +11,36 @@ class StudyHistorySelectionTest {
     private val listed = (0L..5L).map { first.plusDays(it) }
 
     @Test
-    fun `a day picked is chosen and picked again let go`() {
+    fun `a click chooses the only day, again none, and Ctrl adds or lets go one`() {
         val selection = HistorySelection()
-        selection.pick(listed[2], listed)
-        selection.pick(listed[4], listed)
-        assertEquals(setOf(listed[2], listed[4]), selection.days)
-        selection.pick(listed[2], listed)
-        assertEquals(setOf(listed[4]), selection.days)
-    }
-
-    @Test
-    fun `a range runs from the first day picked to the last, whichever comes first`() {
-        val selection = HistorySelection()
-        selection.startRange()
-        assertTrue(selection.ranging)
-        selection.pick(listed[3], listed)
-        selection.pick(listed[1], listed)
-        assertEquals(listed.subList(1, 4).toSet(), selection.days)
-        assertFalse(selection.ranging)
-    }
-
-    @Test
-    fun `all of the list is chosen at once, and ending the choice forgets it`() {
-        val selection = HistorySelection()
-        selection.toggle()
-        selection.all(listed)
-        assertEquals(listed.toSet(), selection.days)
-        selection.toggle()
+        selection.click(listed[2], listed, shift = false, toggle = false)
+        assertEquals(setOf(listed[2]), selection.days)
+        selection.click(listed[2], listed, shift = false, toggle = false)
         assertEquals(emptySet(), selection.days)
-        assertFalse(selection.active)
+        selection.click(listed[1], listed, shift = false, toggle = false)
+        selection.click(listed[4], listed, shift = false, toggle = true)
+        assertEquals(setOf(listed[1], listed[4]), selection.days)
+        selection.click(listed[1], listed, shift = false, toggle = true)
+        assertEquals(setOf(listed[4]), selection.days)
+        selection.click(listed[3], listed, shift = false, toggle = false)
+        assertEquals(setOf(listed[3]), selection.days)
+    }
+
+    @Test
+    fun `Shift chooses the days from the last clicked to this one, whichever comes first`() {
+        val selection = HistorySelection()
+        selection.click(listed[3], listed, shift = false, toggle = false)
+        selection.click(listed[1], listed, shift = true, toggle = false)
+        assertEquals(listed.subList(1, 4).toSet(), selection.days)
+        // The range runs from the same day: Shift again, further, replaces it
+        selection.click(listed[5], listed, shift = true, toggle = false)
+        assertEquals(listed.subList(3, 6).toSet(), selection.days)
+        // With none clicked before, Shift is a click
+        val fresh = HistorySelection()
+        fresh.click(listed[2], listed, shift = true, toggle = false)
+        assertEquals(setOf(listed[2]), fresh.days)
+        fresh.clear()
+        assertEquals(emptySet(), fresh.days)
     }
 
     @Test
