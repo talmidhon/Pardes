@@ -10545,7 +10545,7 @@ its book or category is found in one field as the search's bar finds them, with 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/study/StudyHistoryViews.kt`
 
 - **Feature:** Daily study plans (the history's upgrade).
-- **Size:** 370 lines.
+- **Size:** 371 lines.
 - **What:** the views of a plan's history: `MonthBlocks` (the days in blocks by Hebrew month, a line each), `CalendarView` (a month at a time, each day a square with its Hebrew day), `BooksView` (a block for each book:
   its progress and a square for each day that went through it), and what is done with the days chosen: `DayDetail` (the one day's mark, pause and note) and `SelectionBar` (the marks they all take, a pause, the end of it).
 - **Reached from:** `StudyHistory.kt`.

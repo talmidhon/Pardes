@@ -45,6 +45,7 @@ import io.github.kdroidfilter.seforimapp.core.study.StudyPlanStore
 import io.github.kdroidfilter.seforimapp.core.study.shownReport
 import io.github.kdroidfilter.seforimapp.features.home.widgets.luach.hebrewFormatter
 import io.github.kdroidfilter.seforimapp.features.home.widgets.rememberAccentColor
+import io.github.santimattius.structured.annotations.StructuredScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toKotlinLocalDate
@@ -282,7 +283,7 @@ internal fun DayDetail(
     context: HistoryContext,
     row: HistoryDay,
     store: StudyPlanStore,
-    scope: CoroutineScope,
+    @StructuredScope scope: CoroutineScope,
 ) {
     val info = JewelTheme.globalColors.text.info
     val accent = rememberAccentColor(JewelTheme.isDark)
