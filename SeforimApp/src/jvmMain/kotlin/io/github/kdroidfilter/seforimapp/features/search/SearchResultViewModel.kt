@@ -28,6 +28,7 @@ import io.github.kdroidfilter.seforimapp.features.search.domain.BuildSearchTreeU
 import io.github.kdroidfilter.seforimapp.features.search.domain.CatalogOrderEngine
 import io.github.kdroidfilter.seforimapp.features.search.domain.CategoryHit
 import io.github.kdroidfilter.seforimapp.features.search.domain.CategoryNavigationUseCase
+import io.github.kdroidfilter.seforimapp.features.search.domain.CommonSources
 import io.github.kdroidfilter.seforimapp.features.search.domain.ExecuteSearchUseCase
 import io.github.kdroidfilter.seforimapp.features.search.domain.GetBreadcrumbPiecesUseCase
 import io.github.kdroidfilter.seforimapp.features.search.domain.LibraryCategories
@@ -52,6 +53,8 @@ import io.github.kdroidfilter.seforimapp.features.search.semantic.plusBooks
 import io.github.kdroidfilter.seforimapp.framework.database.LibraryLocation
 import io.github.kdroidfilter.seforimapp.framework.desktop.DesktopManager
 import io.github.kdroidfilter.seforimapp.framework.di.AppScope
+import io.github.kdroidfilter.seforimapp.framework.search.CommonSource
+import io.github.kdroidfilter.seforimapp.framework.search.CommonSourcesReader
 import io.github.kdroidfilter.seforimapp.framework.search.LuceneLookupSearchService
 import io.github.kdroidfilter.seforimapp.framework.session.SearchPersistedState
 import io.github.kdroidfilter.seforimapp.framework.session.TabPersistedStateStore
@@ -142,6 +145,8 @@ class SearchResultViewModel(
     private val appSettings: AppSettings,
     lookup: LuceneLookupSearchService,
     private val libraryCategories: LibraryCategories,
+    // Pardes: the line of common sources above the results (docs/COMMON_SOURCES_PLAN.md)
+    private val commonSources: CommonSourcesReader,
 ) : ViewModel() {
     @AssistedFactory
     @ViewModelAssistedFactoryKey(SearchResultViewModel::class)
@@ -646,6 +651,40 @@ class SearchResultViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /**
+     * Pardes: the sources the first results link to, for the area beside them (docs/COMMON_SOURCES_PLAN.md), in every
+     * search, as the user asked on 2026-11-27: read from the first page of the results shown, a tab or the books picked
+     * too, in the visible tab only; in the library's order, those read by relevance for the same search and filters, else
+     * the library's first page. Lines of any book, in a search of the base books too (the user's word of the same day).
+     */
+    val commonSourcesFlow: StateFlow<ImmutableList<CommonSource>> =
+        _uiVisible
+            .flatMapLatest { visible ->
+                if (!visible) {
+                    emptyFlow()
+                } else {
+                    combine(uiState, visibleResultsFlow, filterKeyExtra) { s, shown, filters ->
+                        val page = shown.take(CommonSources.PAGE).map { it.lineId to it.bookId }
+                        val search = SourcesSearch(s.executedQuery, searchScope, s.globalExtended, s.searchMode, filters)
+                        SourcesPage(page, s.catalogOrder, search)
+                    }
+                }
+            }.distinctUntilChanged()
+            .mapLatest(::readSources)
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), persistentListOf())
+
+    // Pardes: the sources last read by relevance, and their search, which its library's order keeps
+    private var relevanceSources: Pair<SourcesSearch, ImmutableList<CommonSource>>? = null
+
+    private suspend fun readSources(page: SourcesPage): ImmutableList<CommonSource> {
+        relevanceSources?.takeIf { page.catalogOrder && it.first == page.search }?.let { return it.second }
+        if (page.lines.isEmpty()) return persistentListOf()
+        val read = runSuspendCatching { commonSources.line(page.lines) }.getOrDefault(emptyList()).toImmutableList()
+        if (!page.catalogOrder) relevanceSources = page.search to read
+        return read
+    }
+
+    /**
      * The lines around a result, by length rather than count: short lines (a verse, a heading) come
      * many, long paragraphs few, about [CONTEXT_CHARS] characters on each side, one line at least.
      */
@@ -737,6 +776,16 @@ class SearchResultViewModel(
     /** Shows a result in the preview beside the list. */
     fun selectResult(lineId: Long) {
         selectedLineId.value = lineId
+        previewedLine.value = null
+    }
+
+    // Pardes: a line that is no result shown in the preview in place of one (a source of the area beside the results,
+    // SearchArea.kt), with the query it was shown for, until a result is selected or another search runs
+    private val previewedLine = MutableStateFlow<Pair<String, SearchResult>?>(null)
+
+    /** Pardes: shows [hit], a line that is no result, in the preview beside the list, until a result is selected. */
+    fun previewLine(hit: SearchResult) {
+        previewedLine.value = uiState.value.executedQuery to hit
     }
 
     /** The selected result, read in place: its lines around it and its book's details, loaded together. */
@@ -749,8 +798,9 @@ class SearchResultViewModel(
     private suspend fun bookDetails(bookId: Long): SearchEntity.BookEntity? = bookDetailsLoader.load(bookId)
 
     val previewFlow: StateFlow<PassagePreview?> =
-        combine(visibleResultsFlow, selectedLineId) { results, id -> results.firstOrNull { it.lineId == id } ?: results.firstOrNull() }
-            .distinctUntilChangedBy { it?.lineId }
+        combine(visibleResultsFlow, selectedLineId, previewedLine, uiState) { results, id, line, state ->
+            line?.takeIf { it.first == state.executedQuery }?.second ?: results.firstOrNull { it.lineId == id } ?: results.firstOrNull()
+        }.distinctUntilChangedBy { it?.lineId }
             .mapLatest { hit ->
                 hit?.let {
                     PassagePreview(
@@ -2556,3 +2606,19 @@ private const val CONTEXT_CHARS = 700
 
 // An HTML tag, to read a line or snippet as plain text
 internal val HTML_TAG = Regex("<[^>]+>")
+
+/** Pardes: what the area's sources are read from (`commonSourcesFlow`): the first page of the results shown, of [search]. */
+private data class SourcesPage(
+    val lines: List<Pair<Long, Long>>,
+    val catalogOrder: Boolean,
+    val search: SourcesSearch,
+)
+
+/** Pardes: a search but its order: its query, where and how it runs, and the filters picked on its results. */
+private data class SourcesSearch(
+    val query: String,
+    val scope: SearchScope,
+    val globalExtended: Boolean,
+    val mode: SearchMode,
+    val filters: Triple<Set<Long>, Set<Long>, Set<Long>>,
+)

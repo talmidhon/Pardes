@@ -23,7 +23,7 @@ every file Pardes adds.
 
 ## How to read it
 
-- **Section 1, Zayit's files that Pardes changes** (155 files): each in full.
+- **Section 1, Zayit's files that Pardes changes** (158 files): each in full.
   - **Change:** the status, the line counts against the base, the feature.
   - **What:** every change in the file.
   - **Why**, and the **Kind**: branding hook, Pardes feature hook, Pardes feature in Zayit's file, fix of Zayit's
@@ -31,13 +31,13 @@ every file Pardes adds.
   - **Merge risk:** what a merge of the next Zayit release will meet there.
   - **Smaller:** how the change could shrink, when it can.
   - **Tests**, and **Notes** where something needs saying.
-- **Section 2, files Pardes adds inside Zayit's modules** (379 files, by feature): code that sits among
+- **Section 2, files Pardes adds inside Zayit's modules** (415 files, by feature): code that sits among
   Zayit's own and must read like it.
   - **Size**, **What**.
   - **Reached from:** the hook in Zayit's code.
   - **Follows:** the Zayit code it copies or extends.
   - **Tests**, and **Notes** where something needs saying.
-- **Section 3, Pardes's own trees** (803 files: androidApp/, semantic-model/, branding/, siddur-open/, docs/,
+- **Section 3, Pardes's own trees** (811 files: androidApp/, semantic-model/, branding/, siddur-open/, docs/,
   workflows, skills, …): a row each, what the file is and where it comes from.
 - **Section 4** lists the departures from Zayit's style still to fix. **Section 5** is Zayit after the base,
   **section 6** why GitHub does not show Pardes as a fork.
@@ -62,7 +62,7 @@ The entries of this section by kind:
 |---|---|
 | Pardes feature hook | 59 |
 | Pardes feature in Zayit's file | 36 |
-| Fix of Zayit's code | 26 |
+| Fix of Zayit's code | 27 |
 | Branding hook | 4 |
 | Removed Zayit file | 5 |
 | Branding hook with Pardes feature hooks or a fix | 7 |
@@ -329,6 +329,26 @@ The entries of this section by kind:
 - **Smaller:** already minimal.
 - **Tests:** the native builds of `desktop-release.yml`.
 
+#### `buildSrc/src/main/kotlin/io/github/kdroidfilter/buildsrc/ComposePatches.kt`
+
+- **Change:** modified, +6 −2 lines. Feature: A selection dragged past a row's end.
+- **What:**
+  - `patches`: the foundation jar's map takes `SelectionDrawPatch.SELECTION_CONTROLLER` to
+    `SelectionDrawPatch::patchSelectionController` beside `SelectionPinPatch`'s pair, its `mapOf` written one pair a
+    line.
+  - The object's KDoc names `[SelectionDrawPatch]` among the patches.
+- **Why:** the app closed ("The application encountered an unrecoverable error and will close", the user's report of
+  2026-11-26: `IllegalArgumentException: Start(3638) or End(3594) is out of range [0..3638), or start > end!`, then
+  the same in a text of 17,300 characters) when a selection in the reader was dragged past the end of a row, into
+  the margin, while the find bar, whose texts lie over the book's first lines, was open: Compose drew the selection
+  reversed (`SelectionDrawPatch.kt`, section 2).
+  Compose 1.13.0-rc01 and androidx's 1.14.0-alpha01 have the same code.
+- **Kind:** fix of Zayit's code (a fix for both brands, to drop once Compose has one).
+- **Merge risk:** small; one pair in a map Zayit rarely touches. A patch of Zayit's own to the foundation jar would
+  go in the same `mapOf`.
+- **Smaller:** already minimal.
+- **Tests:** `CrossedSelectionUiTest`; tried in the app (section 2's feature).
+
 #### `buildSrc/src/main/kotlin/io/github/kdroidfilter/buildsrc/Versioning.kt`
 
 - **Change:** modified, +10 −6 lines. Feature: Repository (versions from tags).
@@ -384,14 +404,16 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/main.kt`
 
-- **Change:** modified, +76 −8 lines. Feature: Branding, Library location, Semantic search packs, Feedback mode, Links in the texts, Search speed,
-  Settings window.
+- **Change:** modified, +79 −8 lines. Feature: Branding, Library location, Semantic search packs, Feedback mode, Links in the texts, Search speed,
+  Settings window, Sefaria's content.
 - **What:**
   - `val appId = Brand.APP_ID` instead of Zayit's literal `"io.github.kdroidfilter.seforimapp"` (FileKit's data folder).
   - Before the graph: `remember { PendingSemanticPack.runOnce() }` puts a pack unpacked in the settings in place of the
     old one, and `remember { PendingLibraryMove.read() }` reads a library move asked for in the settings.
   - Once the graph is made, `TextLinks.library = it.libraryLinks`: Pardes's links in the texts (the verses the Talmud
-    quotes, the Chavruta's notes) read the library's links.
+    quotes, the Chavruta's notes) read the library's links; and, with a comment marked "Pardes:",
+    `SefariaData.appSettings = it.appSettings`: Sefaria's data is read from its pack beside the library (`SefariaPack`),
+    which an object the reader reaches without the graph finds by the settings.
   - With a move pending, the catalog is not warmed (`if (pendingLibraryMove == null) warmCatalog(it)`) and the window
     shows `LibraryMoveWindow(pendingLibraryMove)` before the onboarding and the database update.
   - Once the library is open: `LaunchedEffect`s that warm the search (`warmSearch`) and, outside E2E runs, open the
@@ -424,9 +446,9 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/framework/di/AppGraph.kt`
 
-- **Change:** modified, +41 −0 lines. Feature: Reading time, Feedback mode, Dictionary window, More links, Search
+- **Change:** modified, +50 −0 lines. Feature: Reading time, Feedback mode, Dictionary window, More links, Search
   speed, Reader's default commentators, Daily study plans, The user's PDF books, Find results pane, A whole page in
-  the view, Daf view, A book's own pages, Search results.
+  the view, Daf view, A book's own pages, Search results, Sefaria's content, The search's area pane.
 - **What:**
   - `abstract val readingTimeStore: io.github.kdroidfilter.seforimapp.core.reading.ReadingTimeStore`, and after it
     `abstract val studyPlanStore: io.github.kdroidfilter.seforimapp.core.study.StudyPlanStore`.
@@ -453,6 +475,11 @@ The entries of this section by kind:
   - `abstract val dafKeys: …daf.DafKeys`: the daf button's click of each tab, for its key (request 94 of stage 3).
   - `abstract val searchTrees: …search.SearchTrees`, with a comment of its own: which search tabs show their tree of
     books (request 97 of stage 3).
+  - After `libraryLinks`, with a KDoc line each marked "Pardes:", `abstract val sefariaWindows:
+    io.github.kdroidfilter.seforimapp.features.sefaria.SefariaWindows` and `abstract val sefariaLines:
+    io.github.kdroidfilter.seforimapp.features.sefaria.SefariaLines`, fully qualified as the others; and last `abstract
+    val searchAreas: …search.area.SearchAreas`, with a KDoc marked "Pardes:": whether each search tab has the pane of
+    the area beside its results open.
 - **Why:** composables outside a ViewModel reach the reading-time store (the learning split widget, `0083381e`), the
   study plans (their widget and editor) and the
   feedback sender (`main.kt`, `ddf604d8`) through the graph, as the reader's menu and the dictionary's window reach the
@@ -460,11 +487,11 @@ The entries of this section by kind:
   starts, and the commentators list reads the reader's default; the book tree and a PDF book's tab reach the user's
   PDF books, and the daf view a tractate's scan and its pages cut into images; a book's text and the find results pane
   meet in the find hub; a study plan's field finds books by the search bar's lookup, as the bar does; the end bar's
-  "עמוד שלם" reads the fit its tab's pages tell; a commentary's tab hands its tractate's daf the comment to select.
+  "עמוד שלם" reads the fit its tab's pages tell; a commentary's tab hands its tractate's daf the comment to select. The reader's pane, the search's card, the link handler and the menu open Sefaria's topics and sages in their windows and read the lines their data names.
 - **Kind:** Pardes feature hook.
 - **Merge risk:** sixteen declarations among Zayit's, with their comments, and three imports.
 - **Smaller:** already minimal.
-- **Tests:** `ReadingTimeStoreTest`, `StudyPlanStoreTest`, `FeedbackAutoSenderTest`, `DictionaryWindowUiTest`, `LibraryLinksTest`, `PdfBookStoreTest`, `FindResultsTest`, `PageFitTest`, `DafFocusRequestsTest`, `SearchMarksTest`.
+- **Tests:** `ReadingTimeStoreTest`, `StudyPlanStoreTest`, `FeedbackAutoSenderTest`, `DictionaryWindowUiTest`, `LibraryLinksTest`, `PdfBookStoreTest`, `FindResultsTest`, `PageFitTest`, `DafFocusRequestsTest`, `SearchMarksTest`. `SefariaDataTest`.
 - **Notes:** the first two types, and those of `libraryLinks`, `pdfBookStore`, `dafScans`, `dafScanPages`,
   `bookFindHub`, `lookupSearch`, `paneFocusRequests`, `pageFits`, `dafFocusRequests`, `dafKeys` and `searchTrees`, are written fully qualified instead of imported, unlike every
   other line of the file: fewer import lines to conflict, but not Zayit's way.
@@ -808,8 +835,9 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/presentation/tabs/TabsContent.kt`
 
-- **Change:** modified, +65 −6 lines. Feature: Search in categories, Feedback mode, Result tabs, Results in the library's order,
-  Desktop link, The user's PDF books, Search modes, Two tabs side by side, A search from anywhere.
+- **Change:** modified, +66 −8 lines. Feature: Search in categories, Feedback mode, Result tabs, Results in the library's order,
+  Desktop link, The user's PDF books, Search modes, Two tabs side by side, A search from anywhere, Common sources line,
+  The search's area, The search's area pane.
 - **What:**
   - In `SearchTabContent`, a `LaunchedEffect` that collects `viewModel.scopeChanges` into `barViewModel.showScope(scope)`:
     when the search moves by itself (to a category's base books, or all its books), its bar says where it searches,
@@ -819,7 +847,10 @@ The entries of this section by kind:
     taken out of the bar is a tab picked no longer.
   - The search tab's own bar passes `onNewBarOpened = null` (a bar in a new tab opens empty, as in Zayit; this one opens
     where its search looked).
-  - `feedback` is collected from `viewModel.feedbackFlow` and passed to `SearchResultInBookShellMvi`.
+  - `feedback` is collected from `viewModel.feedbackFlow` and passed to `SearchResultInBookShellMvi`; Zayit's
+    `entity` (`viewModel.entityFlow`) no longer is, nor collected here: the area's pane reads it (`SearchAreaPane.kt`).
+  - `rememberSearchShellActions` wires `onPreviewLine` to `viewModel::previewLine` (a source of the area shown in the
+    preview).
   - `rememberHomeSearchCallbacks` wires `onPickCategory`, `onClearCategory`, `onAddScope`, `onRemoveScope` and
     `onNewBarOpened` to `SearchHomeViewModel`.
   - `rememberSearchShellActions` adds `onScopeBaseBooksChange` (event `SetScopeBaseBooksOnly`), `onGrade` (event
@@ -1222,8 +1253,9 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/BookContentEvent.kt`
 
-- **Change:** modified, +53 −0 lines. Feature: Daf view, Scan view, Commentators in their own panes, Commentator
-  selection kept, Reader's default commentators, Find results pane, A book's own pages.
+- **Change:** modified, +59 −0 lines. Feature: Daf view, Scan view, Commentators in their own panes, Commentator
+  selection kept, Reader's default commentators, Find results pane, A book's own pages, Sefaria's content, The
+  search's area pane.
 - **What:**
   - `ToggleDafView`: shows a Talmud tractate as its Vilna page, or as its text again; `ToggleScanView`: as its scan
     (request 46), or as its text again.
@@ -1239,18 +1271,21 @@ The entries of this section by kind:
     tab (request 55 of `docs/DESKTOP_STAGE3_PLAN.md`).
   - Since 2026-11-24 `SelectionCleared`: a second click on what is marked on a book's own pages lets the selection go,
     its lines and its passage (request 88 of stage 3: "לחיצה חוזרת על מה שכבר מודגש תבטל את ההדגשה").
+  - `ToggleTopics`, after `ToggleFindResults`: the pane of the line's topics, from Sefaria, shown or hidden, in every
+    tab (one setting, `SefariaSettings.topicsPane`), with a KDoc marked "Pardes:"; and after it `ToggleSearchArea`: the
+    pane of the area beside a search's results, in every search tab (`SearchPanelsSettings.area`), with its own.
 - **Why:** the daf view (`4efa3e3c`) and the scan view, the commentators' own panes (`d85afee7`, `831ad272`) and the selection kept from
-  line to line (`3c6bae9b`, `49b456d4`) and the reader's default commentators are driven through the reader's events, as all of Zayit's reader actions are.
+  line to line (`3c6bae9b`, `49b456d4`) and the reader's default commentators are driven through the reader's events, as all of Zayit's reader actions are. The pane of the line's topics, of Sefaria's content the user chose on 2026-11-26, is toggled as the find results' is.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** small: new members of the sealed interface, and one defaulted field at the end of an existing event.
 - **Smaller:** already minimal.
 - **Tests:** `CommentatorSelectionTest`, `DetachedCommentatorsTest`, `DafViewStateTest`,
-  `CommentariesUseCaseReaderDefaultTest`; the scan view's toggle was checked in the app.
+  `CommentariesUseCaseReaderDefaultTest`; the scan view's toggle was checked in the app. The topics' pane toggled in the app.
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/BookContentScreen.kt`
 
-- **Change:** modified, +140 −21 lines. Feature: Daf view, Daf view (review mode), Reading time, Copy of the words alone, Dictionary window,
-  Copy with a commentary's source.
+- **Change:** modified, +152 −21 lines. Feature: Daf view, Daf view (review mode), Reading time, Copy of the words alone, Dictionary window,
+  Copy with a commentary's source, Sefaria's content.
 - **What:**
   - In `BookTextMenus`, `LocalLocatedSelection.current`: when the content locates its own selection in the library (the
     daf's printed words), the context menu's link, note and highlight take that location instead of searching the
@@ -1281,25 +1316,30 @@ The entries of this section by kind:
   - In `BookContentScreen`, a `LaunchedEffect` that tracks the book's reading time (`readingTimeStore.track`) while its
     tab is selected and its window focused (`windowInfo.isWindowFocused` read as a flow).
   - Imports, among them a redundant `androidx.compose.runtime.snapshotFlow` beside the file's `androidx.compose.runtime.*`.
+  - In `BookTextMenus`, the passage of Sefaria's the right-clicked line is in (`rememberSugyaMenu(onEvent)` in the
+    menu's area, under a comment marked "Pardes:", and its import): in the main pane only, before "report an error",
+    its two items (`SugyaMenu.items` of the line whose id is `currentLineId`): the sugya, the Mishnah or the story
+    marked in the text, or copied whole.
 - **Why:** highlights and notes work on the daf's printed words (`d334af46`), a selection survives while another amud
   is composed (`d9cb48b7`), the learning split widget counts the time a book is read (`0083381e`), and a text is copied
   without its nikud, teamim and punctuation, and a selected word is looked up in the dictionary, as the user asked on
   2026-11-09; the daf's review is said in two checkboxes, as the user asked the same day; the copy of the words alone
   only where there is punctuation, with its shortcut, and a copy with source of a commentary, a targum or the daf's
-  words citing them, as asked on 2026-11-12 (requests 39 and 40).
+  words citing them, as asked on 2026-11-12 (requests 39 and 40). The sugya marked or copied is Sefaria's content the user chose on 2026-11-26.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** medium: the edits sit inside Zayit's context-menu builder (`BookTextMenus`), which Zayit changes when
   it adds a menu action.
 - **Smaller:** the reading-time effect could be a Pardes composable called by one line; the menu's branches need the
   menu's locals.
 - **Tests:** `DafAnchorsTest` (the located words), `ReadingTimeStoreTest`, `LettersOnlyTest`, `DictionaryLookupTest`,
-  `CommentarySourceTest`.
+  `CommentarySourceTest`. `SefariaDataTest` (the passages); the sugya's items tried in the app (Berakhot 2a's Mishnah marked).
 - **Notes:** comments here are marked "Pardes:", which Zayit's code does not do.
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/BookContentViewModel.kt`
 
-- **Change:** modified, +88 −11 lines. Feature: Daf view, Scan view, PDF books, Commentators in their own panes,
-  Commentator selection kept, Reader's default commentators, Find results pane, A book's own pages.
+- **Change:** modified, +98 −11 lines. Feature: Daf view, Scan view, PDF books, Commentators in their own panes,
+  Commentator selection kept, Reader's default commentators, Find results pane, A book's own pages, Sefaria's content,
+  The search's area pane.
 - **What:**
   - `onEvent` handles `ToggleDafView` and `ToggleScanView` (flip `dafView` and `scanView`, one at a time: the
     text, the daf and the scan are a tractate's three views), `DetachCommentator`, `ReattachCommentator` and
@@ -1333,9 +1373,13 @@ The entries of this section by kind:
     request 87 met: a comment of Rashi or Tosafot opened back from the daf.
   - Since 2026-11-24 `SelectionCleared` empties `selectedLines`, `primarySelectedLineId` and `selectedPassage`
     (request 88 of stage 3), as a Ctrl+click on the only selected line leaves them.
+  - `ToggleSearchArea` turns `SearchPanelsSettings.area` (the pane of the area beside a search's results), with a
+    comment marked "Pardes:" and its import, after `ToggleTopics`.
+  - `ToggleTopics` turns `SefariaSettings.topicsPane` (the pane of the line's topics), with a comment marked "Pardes:"
+    and its import.
 - **Why:** as for `BookContentEvent.kt` (`4efa3e3c`, `d85afee7`, `831ad272`, `3c6bae9b`, `49b456d4`); a PDF book
   opens in the reading screen as the library's books do, "בדומה להצגת גמרא סרוקה" (request 45), its contents are
-  searched as theirs (request 53, "למה אין חיפוש בתוכן עניינים?"), and the search bar opens it (request 54).
+  searched as theirs (request 53, "למה אין חיפוש בתוכן עניינים?"), and the search bar opens it (request 54). The topics' pane is one setting for every tab, as the find results'.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** small to medium: new `when` branches, an edit inside Zayit's prefetch function, a parameter at the
   constructor's end, an elvis in `loadBookById` and in `OpenBookById`, a line before `OpenBookAtLine`'s `loadBookData`,
@@ -1396,8 +1440,8 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/ui/components/VerticalBars.kt`
 
-- **Change:** modified, +100 −15 lines. Feature: Daf view, More links, Unflagged books, Scan view, Two pages side by
-  side, Pages in the dark theme's colours, A whole page in the view, A book's own pages.
+- **Change:** modified, +117 −15 lines. Feature: Daf view, More links, Unflagged books, Scan view, Two pages side by
+  side, Pages in the dark theme's colours, A whole page in the view, A book's own pages, Sefaria's content, The search's area pane.
 - **What:**
   - The end bar shows a "צורת הדף" toggle (the `GemaraPage` icon, `daf_view` strings) for a Bavli tractate
     (`selectedBook.isBavli`), sending `ToggleDafView`; for a commentary a tractate's daf prints, Rashi's, Tosafot's,
@@ -1439,16 +1483,23 @@ The entries of this section by kind:
     (`shortcutHint`, "D+Ctrl", "D+⌘" on macOS).
   - Since 2026-11-24 `StartVerticalBar` takes `bookTreeShown` (the navigation's `isVisible` unless given), the book
     tree's button's selected state: in a search tab it is the tree of the books found (request 97 of stage 3).
+  - After the references' button, in every book, the topics' button ("נושאים", Zayit's unused `Contextual_token`
+    icon), lit while `SefariaSettings.topicsPane` is on, sending `ToggleTopics`, with a comment marked "Pardes:" and
+    its import.
+  - In a tab with no book (a search's results: `WindowBody` gives the end bar without a book to a search alone), after
+    "פרטי הספר", `SearchAreaPaneButton()` ("על החיפוש"), under a comment marked "Pardes:", with its import: the pane of
+    the area beside the results, shown or hidden as the reader's panes are from this bar.
 - **Why:** the daf view is opened from the reader's bar, and has a zoom of its own (`4efa3e3c`, `8d3825e7`); a button
   is enabled exactly when its pane has something to show, as Zayit's comment there says. The library of 2026-10-12 has
   75 books with commentary links and no flag for them, the 38 books of חברותא and their 38 books of notes among them:
-  their notes could not be opened as commentaries, nor the Gemara as their source, as the user reported on 2026-11-10.
+  their notes could not be opened as commentaries, nor the Gemara as their source, as the user reported on 2026-11-10. The pane of the line's topics opens from the bar, as the references' and the other line panes do. The cards' buttons, as the user asked of the testers' builds of 2026-11-26: "עדיף פשוט שיהיה את המתג
+  בסרגל השמאלי כמו בשאר המקומות"; one, the area's pane's, since the area is a pane (2026-11-27: "שיוכלו לשלוט בגובה ומיקום חלונית הנושאים").
 - **Kind:** Pardes feature hook.
 - **Merge risk:** small; two buttons among the bar's and two under the zoom's, a branch before the diacritics button and
   a button after it, `ZoomButtons`' body, the references' availability and the two `…Enabled` lines.
 - **Smaller:** already minimal.
 - **Tests:** `DafZoomTest`, `LibraryLinksTest` (`anyLinked`, `bookConnections`); the scan's, two pages' and the pages'
-  colours' buttons were checked in the app, and the toggle on Bereshit, Mishnah Berakhot and Orach Chaim.
+  colours' buttons were checked in the app, and the toggle on Bereshit, Mishnah Berakhot and Orach Chaim. The topics' button tried in the app. `SearchPanelsSettingsUiTest` (the pane's button); the button tried in the app (חנוכה, רבא, 2026-11-27).
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/references/LineReferences.kt`
 
@@ -1565,8 +1616,8 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/ui/panes/ReaderPanes.kt`
 
-- **Change:** modified, +276 −44 lines. Feature: Commentators in their own panes, A pane at the window's edge,
-  Pane layout kept, Find results pane, Keys in the book tree and the contents.
+- **Change:** modified, +363 −44 lines. Feature: Commentators in their own panes, A pane at the window's edge,
+  Pane layout kept, Find results pane, Keys in the book tree and the contents, Sefaria's content, The search's area pane.
 - **What:**
   - `ReaderPane` turns from an `enum class` into a `sealed class`: its eight entries become `data object`s, listed in
     `ReaderPane.standard`, and a `data class Commentator(name)` is a pane per split-off commentator, closed by
@@ -1617,20 +1668,37 @@ The entries of this section by kind:
     the reader's word on the testers' build of 2026-11-24 it let go of the focus asked for as its pane opens: the
     search's tree had no keys; it has the book tree's since, and takes that focus itself
     (`CategoryBookTreeView.kt`).
+  - The pane of the line's topics, from Sefaria: `ReaderPane.Topics` ("topics", docked left of the text after the
+    references, 320 dp, sized by the dock, toggled by `BookContentEvent.ToggleTopics`), among the `standard` panes;
+    `selectedTabDemand` adds it while the book's text is shown (`topicsPane`, as `findResultsPane`, reading
+    `SefariaSettings.topicsPane`); `BookPaneBody` draws it with `LineTopicsPane` on the tab's primary line, a source
+    opened as a commentary's target (`OpenCommentaryTarget`); `writeBack` and `position` handle it as the panes the dock
+    sizes; its imports.
 - **Why:** a commentator can be read in a pane of its own, beside the others, torn off by its header and placed
   anywhere in the dock (`d85afee7`, `d27e086b`, `831ad272`). A pane at the window's edge: as for `WindowBody.kt`; the layout kept, as for `PaneLayouts.kt`.
   - The book tree or contents the tab just opened takes the keyboard's focus (request 47 of
     `docs/DESKTOP_STAGE3_PLAN.md`, the user's word of 2026-11-19: "לאחר פתיחת העץ אין עדין פוקוס עליו עד שלוחצים
     עליו"), with comments marked "Pardes:" and their imports: `PaneSync` asks `PaneFocusRequests` for the navigation
     panes the same tab's demand adds (not those of a tab switched to, nor at start), and `PaneBody` provides each
-    pane's key (`LocalPaneFocusKey`, the window's and the pane's ids) around its content, indented once.
+    pane's key (`LocalPaneFocusKey`, the window's and the pane's ids) around its content, indented once. The pane of the line's topics, of Sefaria's content the user chose on 2026-11-26, beside the references.
+  - The pane of the area beside a search's results: `ReaderPane.SearchArea` ("search-area", "על החיפוש", docked left
+    of the text, 340 dp, sized by the dock, toggled by `BookContentEvent.ToggleSearchArea`), last among the `standard`
+    panes, with a comment marked "Pardes:"; `writeBack` and `position` give it the branch of the panes never planned;
+    `selectedTabDemand` adds it in a search tab while `rememberSearchAreaShown` says so (asked for, and its search
+    naming something or linking to sources) and no book is shown (`searchAreaPane`); `BookPaneBody` draws it with
+    `SearchAreaPane` for the search tab, its hide sending `ToggleSearchArea`. The user's word of 2026-11-27: "שיוכלו לשלוט בגובה ומיקום חלונית הנושאים".
+  - In `PaneSync`, before the planned panes are sized, a pane beside the text that the dock sizes (no navigation pane,
+    none the tab's split percentages size) is brought back to 40% of the inner dock's width when it is wider
+    (`MAX_SIDE_SHARE`, under comments marked "Pardes:"): a pane pulled out into a window as wide as the dock and docked
+    back at a side kept that width, and the text, or the passage beside a search's results, went under it (the area,
+    floated from under the results and docked at their left, 2026-11-27).
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** high: the enum's every entry was rewritten, so any Zayit change to a pane's declaration, or a new pane,
   conflicts; `PaneSync` and `WindowPanes` are edited in their core loops.
 - **Smaller:** hard. The commentator panes could be a second list of satellites declared by a Pardes composable, leaving
   Zayit's enum as it is, but `PaneSync` needs to know them.
 - **Tests:** `CommentatorPaneIdTest` (the ids), `DetachedCommentatorsTest`; the drops at the window's edge tried in the app;
-  `FindResultsTest`, and the find results pane tried in the app (its header without "פתח בחלון נפרד" since 2026-11-20).
+  `FindResultsTest`, and the find results pane tried in the app (its header without "פתח בחלון נפרד" since 2026-11-20). The topics' pane tried in the app (Berakhot 2a).
 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/PostSelectLineTest.kt`
 
@@ -1798,7 +1866,14 @@ The entries of this section by kind:
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/ui/panels/bookcontent/views/HomeView.kt`
 
+
+#### הגרסה המקומית מלפני המיזוג
+
 - **Change:** modified, +603 −122 lines. Feature: Search in categories, Search in several books and categories, Book and
+
+#### הגרסה מ-upstream/main
+
+- **Change:** modified, +609 −121 lines. Feature: Search in categories, Search in several books and categories, Book and
   author titles search, PDF books, Search modes, The Home's big name shown or hidden, A card's book in place of the
   Home, Daily study plans, One marking in every popup, Scrolling alike, The Home's acrylic background.
 - **What:**
@@ -1879,9 +1954,22 @@ The entries of this section by kind:
     query (`skipNextTocQuery`), so the book's entries show once typed in, not at the focus the bar takes after a
     check, where Enter opened the first. With `SearchHomeViewModel.onPickBook`'s, the field's panel then holds the
     search in the book alone ("חיפוש בתוך …"), which Enter runs.
-  - **The Home's acrylic background:** `HomeView` reads `HomeBackgroundSettings` (`acrylic`, `acrylicOpacity`, `acrylicBlur`) and,
+
+#### הגרסה המקומית מלפני המיזוג
+
+- **The Home's acrylic background:** `HomeView` reads `HomeBackgroundSettings` (`acrylic`, `acrylicOpacity`, `acrylicBlur`) and,
     with the acrylic on, draws `AcrylicBackground` (`HomeAcrylic.kt`) in place of the wallpaper's three layers: no image is
     drawn, hidden or decoded; with it off, the wallpaper's layers are as they were (`else if (showWallpaper)`).
+
+#### הגרסה מ-upstream/main
+
+- Tab let go picks a row in the list shown only, with no Ctrl, Alt or Cmd held, and never the text search's row,
+    which Enter runs (its keys say so): a branch before Zayit's two of Tab's key-up, which leaves the key to the
+    others, with a comment marked "Pardes:". Zayit's key-up picks the row marked whether the list shows or not, and
+    with Ctrl too: the window's tabs take Ctrl+Tab's key-down (`rememberTabKeys`, the tabs listed while Ctrl is
+    held), and its key-up reached the results page's bar, whose row marked was the text search, the list's first, so
+    it searched again; and Tab alone on that row searched as Enter does. A fix for both brands, to drop once upstream
+    has one.
 - **Why:** a search in a whole category (`54180126`), in several books and categories together picked with Tab
   (`574f3d55`, `7eb98872`), in a category's base books alone (`37d4fe60`, `941bdfab`), books and authors found by name
   (`67fe471e`), and a new tab's bar empty as in Zayit (`03c84c1f`). The user asked on 2026-11-09 that an author no longer
@@ -1891,8 +1979,10 @@ The entries of this section by kind:
   pdf לא מציגה אותו?"). On 2026-11-18 that an author's name bring all his books, not only his folders (request 41 of
   stage 3: "חיפוש בקטגוריה לפי שם של מחבר יביא את כל ספריו כהצעות למטה, לא רק את התיקיות של ספריו"). On 2026-11-19
   that a study plan's book or category be found in one field as the search finds them (request 64 of stage 3: "זה
-  יהיה אוטמטי כמו בחיפוש הרגיל, הוא יזהה ספר או קטגוריה, אפשר קוד משותף").
-- **Kind:** Pardes feature in Zayit's file.
+  יהיה אוטמטי כמו בחיפוש הרגיל, הוא יזהה ספר או קטגוריה, אפשר קוד משותף"). On 2026-11-26 that Tab not search again
+  (remark 97 after the public release, written with Shift for Tab: "קונטרול שיפט במסך חיפוש מבצע חיפוש שוב בכל
+  שיפט", "שיפט לבד מריץ חיפוש כאשר הפוקוס על החיפוש כמו אנטר", then "טעיתי. הכוונה למקש טאב").
+- **Kind:** Pardes feature in Zayit's file; and a fix of Zayit's code (Tab's key-up).
 - **Merge risk:** high: `HomeView.kt` is one of Zayit's largest files (some 1,900 lines), and the edits run through
   its search bar's key handling, its rows and its panels.
 - **Smaller:** the category and scope rows could be drawn by a Pardes composable passed in; the key handling has to
@@ -1909,6 +1999,10 @@ The entries of this section by kind:
   After build 76, on 2026-11-25: twelve top categories checked in the tree, a click on "+12" listed them in a panel of
   nine rows under the bar, and the arrow down ten times brought ספרי מוסר into view at its bottom; מלכים א checked
   alone by its checkbox put it in the bar, whose panel held "חיפוש בתוך מלכים א: אריה" alone, with no chapter.
+  On 2026-11-26, the results page of אריה, its bar's list open on the text search's row, the searches counted by a
+  temporary line in `executeSearch`: Tab ran none (one before the change), Ctrl held with Tab twice listed the tabs
+  and ran none (one before), Tab on הרב זאב בן אריה still put him in the bar, Enter searched once, and Tab once the
+  list closed ran none.
 - **Notes:** Zayit's search UI on purpose has no category scope (`SearchScope.Category` is "read back only" there,
   with category tabs over the results): this file brings back what Zayit chose to drop. The seeding's branch takes
   `UnifiedSearchBar`'s cyclomatic complexity from 38 to 39 and its length from 155 lines to 158 (`detekt.yml` allows
@@ -1979,6 +2073,19 @@ The entries of this section by kind:
   the rest is woven into Zayit's composables.
 - **Tests:** `CommentatorsCheckStateTest`, `CommentatorSelectionTest`, `CommentariesUseCaseAllCommentatorsTest`,
   `KeptCommentatorTest`; the pin was tried in the app.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/presentation/text/RefLinkUriHandler.kt`
+
+- **Change:** modified, +5 −1 lines. Feature: Sefaria's content.
+- **What:** `rememberRefLinkUriHandler` reads `sefariaWindows` from the graph (a key of its `remember`), and its
+  `openUri` first opens a sage's page for a `seforim://sage/<id>` link (`SefariaWindows.sageOf`, `openSage`), with a
+  comment marked "Pardes:" and its import; every other link as before.
+- **Why:** the names of the sages in the Mishnah and the Talmud are links (`SageLinks`), drawn and clicked as the
+  library's citations are, so the reader's one handler of links opens them.
+- **Kind:** Pardes feature hook.
+- **Merge risk:** small; one line before Zayit's in `openUri`, a key and a local.
+- **Smaller:** already minimal.
+- **Tests:** `SageLinksTest` (the links written); a sage's name clicked in the app (רבי אליעזר in Berakhot 2a).
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/CopyWithSource.kt`
 
@@ -2307,10 +2414,11 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/SearchResultViewModel.kt`
 
-- **Change:** modified, +557 −72 lines. Feature: Search in categories, Feedback mode, Semantic search's category tabs, Result tabs, Results in the library's order, Search speed, Search modes.
+- **Change:** modified, +625 −74 lines. Feature: Search in categories, Feedback mode, Semantic search's category tabs, Result tabs, Results in the library's order, Search speed, Search modes, Common sources line, The search's area.
 - **What:**
   - `SearchUiState` gains `scopeLabel` (the category, or the books and categories, searched) and `scopeBaseBooksOnly`.
-  - New constructor parameters `feedbackStore: SearchFeedbackStore` and `libraryCategories: LibraryCategories`.
+  - New constructor parameters `feedbackStore: SearchFeedbackStore`, `libraryCategories: LibraryCategories` and
+    `commonSources: CommonSourcesReader`.
   - Events `SetScopeBaseBooksOnly` (the status line's choice in a category with base books and others) and `Grade`.
   - **Feedback mode:** `feedbackFlow` holds the grades of the search shown, read again when the search or the mode
     changes; `grade()` shows a grade at once and saves it in order (a `Mutex`) with the query, rank, scope and the
@@ -2370,6 +2478,18 @@ alone. Every entry below that says "Search in categories" is part of that revers
   - Since then too, "more from it" (`showMoreFromBook`) shows the book alone, whatever else is marked: the marks are
     kept (`marksBeforeBook`) and let go for the book's, and the way back brings them back (`backFromBook`, and
     `clearBookFilter` without kept results); a change of the marks meanwhile, or a new search, lets them go.
+  - **Common sources line** (`docs/COMMON_SOURCES_PLAN.md`): `commonSourcesFlow`, the area's sources
+    (`CommonSourcesReader.line`) for the first `CommonSources.PAGE` results shown (`visibleResultsFlow`: a tab, a
+    category, books or a contents entry picked too), in the visible tab only, in every search since the user's word of
+    2026-11-27 (no condition of the measured cases left: the library's order, a search in a book, in an author's books or
+    in all the books, without the meaning search), lines of any book, in a search of the base books too (the user's word
+    of the same day: "אני רוצה מקור בלי קשר למה הגבילו בחיפוש"). In the library's order, the sources last read by
+    relevance for the same search (`relevanceSources`, kept with its `SourcesSearch`: the query, the scope,
+    `globalExtended`, the mode and the filters picked), else the library's first page (`readSources`). `SourcesPage` and
+    `SourcesSearch`, private data classes at the file's end, are the page read and its search.
+  - **A source in the preview** (the search's area): `previewLine(hit)`, a line that is no result shown in the preview
+    with the query it was shown for (`previewedLine`, under a comment marked "Pardes:"); `previewFlow`'s `combine` takes
+    it and `uiState` too, the line first while the query is the same, and `selectResult` clears it.
 - **Why:** the category scopes (`54180126`, `574f3d55`, `37d4fe60`), feedback mode (`90f8a24a`), and the meaning
   search's category tabs (`ac5447eb`, `d4711ac8`); the tabs as a filter of the list found: a search by meaning lists
   the first lines found, and a tab that searched its category again gave another list, slowly; the tabs picked as
@@ -2379,7 +2499,8 @@ alone. Every entry below that says "Search in categories" is part of that revers
   of `BuildSearchTreeUseCase.kt`; the guard is a fix of Zayit's code, seen once in the app when the first tree
   from the catalog came in after the facets'. A tab picked alone on a plain click, others added only with Ctrl/Cmd,
   is the user's request of 2026-11-12 (request 38). The search modes, exact, general or hybrid, are the user's
-  decision of 2026-11-18 (request 54 of stage 3), wrapped as the library's order is.
+  decision of 2026-11-18 (request 54 of stage 3), wrapped as the library's order is. The line of common sources
+  is the plan of 2026-10-27, its first version built for the user's mockup of 2026-11-26.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** high: Zayit's largest file (some 2,100 lines), edited through its search, filter and restore paths;
   the rename of `authorBookIds` to `scopeBookIds` touches every caller.
@@ -2387,17 +2508,20 @@ alone. Every entry below that says "Search in categories" is part of that revers
   labels in `LibraryCategories`; keeping Zayit's name `authorBookIds` would shrink the diff.
 - **Tests:** `CategoryScopeSearchTest`, `MeaningFacetsTest`, `SearchFeedbackStoreTest`, `AuthorScopeSearchTest`,
   `SearchMarksTest`, `HybridSearchEngineFallbackTest` (the views), `CatalogOrderSessionTest`,
-  `ResultsTreeLibraryBooksTest`, `SearchModesTest`.
+  `ResultsTreeLibraryBooksTest`, `SearchModesTest`, `CommonSourcesTest` (the line's rule; its flow was seen in the
+  app on the whole library, 2026-11-26).
 - **Notes:** the runs counted take `executeFilteredSearch`'s cyclomatic complexity from 22 to 23 (`detekt.yml` allows
   15; it was past it already).
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/SearchResultScreen.kt`
 
-- **Change:** modified, +238 −57 lines. Feature: Search in categories, Feedback mode, Preview highlights, Result tabs, Passage read as a book, Results in the library's order, Search modes, Keys in the book tree and the contents.
+- **Change:** modified, +246 −74 lines. Feature: Search in categories, Feedback mode, Preview highlights, Result tabs, Passage read as a book, Results in the library's order, Search modes, Keys in the book tree and the contents, Common sources line, Sefaria's content, The search's area pane, The search's area.
 - **What:**
   - `SearchShellActions` gains `onScopeBaseBooksChange` and `onGrade`; `SearchResultInBookShellMvi` and
     `SearchResultContentMvi` take `feedback` (the grades shown).
   - With feedback mode on (`searchFeedbackFlow`), each result row ends with `SearchFeedbackButtons`.
+  - `SearchResultInBookShellMvi` and `SearchResultContentMvi` no longer take Zayit's `entity` (the book or author the
+    query names), nor its comment: the area's pane reads it from the view model (`SearchAreaPane.kt`).
   - The status line names the category or books searched (`state.scopeLabel`), and in a category with base books and
     others offers the other choice (`search_switch_scope_all` / `…_base`).
   - The preview's highlights come from `rememberPreviewHighlights(...)` instead of an inline `produceState`.
@@ -2444,6 +2568,14 @@ alone. Every entry below that says "Search in categories" is part of that revers
     the marks), or a search in one book with nothing checked (`state.scopeBook`, which the contents pane of a book
     checked also sets, counting then alone); a book checked with other places gets the screen as ever. The status line
     names the book checked alone by its results (the contents pane's book may be another's).
+  - Zayit's `if (entity != null && !duplicate) EntityPanel(…)` at the top of the passage's pane is gone, with the
+    `duplicate` it reads and `showBookDetails`, a comment marked "Pardes:" in its place: the book or the author the
+    query names, with the rest of the area beside the results, is in the area's pane of the dock (`SearchAreaPane.kt`,
+    which keeps Zayit's rule of the book already in the details pane). `EntityPanel` is internal, for that pane.
+  - `EntityPanel` gains `extra` (a `ColumnScope` content, empty by default, under a comment marked "Pardes:"), drawn
+    under `EntityDetails`: the rest of the area in Zayit's card.
+  - The area's sources: `SearchShellActions` gains `onPreviewLine` under a comment marked "Pardes:" (a source shown in
+    the preview, from the area's pane, as a result is).
 - **Why:** feedback mode (`90f8a24a`), the category scopes (`37d4fe60`), and the preview's highlights shared with
   Pardes's semantic search (`20e2fa81`); the tabs as the user asked on 2026-11-09: a filter of the results found,
   several at once; the categories picked go into the search bar from `SearchResultViewModel`, with nothing of this
@@ -2451,7 +2583,9 @@ alone. Every entry below that says "Search in categories" is part of that revers
   menu on a right click, and scrolling up and down past it. The link to the library's order is the user's request
   of 2026-11-09, beside the status line's other choice. A tab picked alone unless Ctrl/Cmd is held, and the focus in
   the bar after it, are the user's request of 2026-11-12 (request 38). The search modes, the user's decision of
-  2026-11-18 (request 54 of stage 3, the design's variant ב: in the bar's row).
+  2026-11-18 (request 54 of stage 3, the design's variant ב: in the bar's row). The topic's card, of Sefaria's content the user chose on 2026-11-26. The panels hidden, as the user asked of the testers' build of 2026-11-26: "צריך אפשרות להסתיר את
+  הדברים הללו בתוצאות חיפוש כמו בשאר המקומות", then "עדיף פשוט שיהיה את המתג בסרגל השמאלי". The area in a pane of
+  its own, as the user asked of build 87 on 2026-11-27: "שיוכלו לשלוט בגובה ומיקום חלונית הנושאים".
 - **Kind:** Pardes feature hook.
 - **Merge risk:** medium: Zayit edits this screen often (0.6.12 rebuilt its layout); the hooks are spread over some fifteen
   places, and `FilterTabs`' body is now the set's form.
@@ -2463,7 +2597,7 @@ alone. Every entry below that says "Search in categories" is part of that revers
   listed הכל, מדרש, תלמוד, תנ"ך, הלכה and "עוד" in one row, the tree open beside it (תוספתא behind "עוד", which listed
   the seven). The book checked with other places, tried in the app on 2026-11-25: מלכים א alone listed its 10 results
   with the way back; the תלמוד tab added by Ctrl+click gave the screen as ever (142 results, grouped, no way back);
-  "עוד 6 תוצאות מחולין" showed its 7 alone, and the way back brought the תלמוד tab and the book back, 142 again.
+  "עוד 6 תוצאות מחולין" showed its 7 alone, and the way back brought the תלמוד tab and the book back, 142 again. The topic's card tried in the app (קריאת שמע: 203 sources in 92 books). `SearchPanelsSettingsUiTest` (the bar's buttons, and the topic card as its setting is).
 - **Notes:** comments here are marked "Pardes:", which Zayit's code does not do. The header's line takes
   `SearchResultContentMvi`'s cyclomatic complexity from 65 to 66, and `TabsInOneRow` the file's functions from 24 to
   25 (`detekt.yml` allows 15 for both; they were past it already). The one-book flags take `SearchResultContentMvi`'s
@@ -2550,10 +2684,10 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/domain/AuthorScopeSearchTest.kt`
 
-- **Change:** modified, +7 −1 lines. Feature: Feedback mode, Search in categories, Results in the library's order.
-- **What:** the test's `SearchResultViewModel` gets a `feedbackStore` (an in-memory `SearchFeedbackStore`) and a
-  `libraryCategories` (a `LibraryCategories` without a catalog), and its engine by the parameter's new name, `engine`.
-- **Why:** the ViewModel's constructor gained both (`90f8a24a`, `37d4fe60`), and wraps the engine it is given
+- **Change:** modified, +8 −1 lines. Feature: Feedback mode, Search in categories, Results in the library's order, Common sources line.
+- **What:** the test's `SearchResultViewModel` gets a `feedbackStore` (an in-memory `SearchFeedbackStore`), a
+  `libraryCategories` (a `LibraryCategories` without a catalog), a `commonSources` (a relaxed mock), and its engine by the parameter's new name, `engine`.
+- **Why:** the ViewModel's constructor gained them (`90f8a24a`, `37d4fe60`, and the line of common sources), and wraps the engine it is given
   (`CatalogOrderEngine`), which keeps the name `lucene` for the wrapped one.
 - **Kind:** Pardes feature hook (a test kept compiling).
 - **Merge risk:** small.
@@ -2575,8 +2709,16 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/commonMain/composeResources/values/strings.xml`
 
+
+#### הגרסה המקומית מלפני המיזוג
+
 - **Change:** modified, +473 −1 lines. Feature: every Pardes feature with interface text.
 - **What:** one string removed, `font_rashi_amiti` (the font is gone), and 435 Hebrew strings added in twenty-three blocks,
+
+#### הגרסה מ-upstream/main
+
+- **Change:** modified, +549 −1 lines. Feature: every Pardes feature with interface text.
+- **What:** one string removed, `font_rashi_amiti` (the font is gone), and 497 Hebrew strings added in twenty-five blocks,
   several under a comment naming their feature:
   - library location and move: `library_location_*` (18), `library_move_*` (14), `library_problem_*` (10),
     `library_install_*` (3, the last the library found in the folder chosen for the install);
@@ -2610,7 +2752,11 @@ alone. Every entry below that says "Search in categories" is part of that revers
     `settings_user_font_missing`;
   - the results' order: `search_sort_catalog` ("מיון לפי סדר הספרייה"), `search_sort_relevance` and
     `search_farther_lines` (the lines found by meaning alone the library's order leaves out), after
-    `search_switch_scope_base`;
+    `search_switch_scope_base`; right after them, under a comment of their own, the search's area (`SearchArea.kt`):
+    `search_area_also` ("גם:"), the kinds `search_area_kind_book`, `…_author`, `…_sage` and `…_topic`,
+    `search_area_topic_sources`, `search_area_topic_line`, `search_area_sage_line`, `search_area_sage_mentions`,
+    `search_area_sage_page` ("לדף החכם"), `search_area_sefaria_credit`, the sources' `search_area_sources` ("מקורות
+    שהתוצאות מפנות אליהם") and `search_area_sources_page`;
   - the commentators' panes and selection: `commentator_pane`, `commentator_reattach`, `commentator_detached_hint`,
     `commentator_not_on_line`, `commentators_all_detached`, `commentators_select_all`, and under a comment the pin of
     the reader's default, `commentators_default_set`, `…_set_hint`, `…_replace`, `…_on` and `…_on_hint`;
@@ -2668,7 +2814,33 @@ alone. Every entry below that says "Search in categories" is part of that revers
     `settings_search_anywhere_keys` with its description (the card that shows the line again);
   - after Zayit's `settings_max_commentators_per_page_*`, under a comment: `settings_max_commentators_per_page_tall`
     and its description (the commentaries pane at the window's side, request 99 of stage 3);
-  - the Home's background, the wallpaper image or an acrylic: `settings_home_background*` (6).
+
+#### הגרסה המקומית מלפני המיזוג
+
+- the Home's background, the wallpaper image or an acrylic: `settings_home_background*` (6).
+
+#### הגרסה מ-upstream/main
+
+- Sefaria's content, under a comment at the file's end: the two tools' names, `home_widget_name_topics` ("נושאים")
+    and `home_widget_name_sages` ("חכמים"); `sefaria_back` and `sefaria_loading`; the topics' window,
+    `sefaria_topics_*` (credit, search hint, tree, index and its count, none found), a topic's page,
+    `sefaria_topic_*` (its sources in books, "עוד %1$d", the six kinds of neighbours, the search card's kind, "לדף
+    הנושא" and its count); the reader's pane, `sefaria_topics_pane` ("נושאים"), its tooltip, and its three states (no
+    line, a line of no topic, the line's count); the sages' window, `sefaria_sages_*` (credit, search hint, none found)
+    and a sage's page, `sefaria_sage_*` (teachers, students, family, groups, mentioned in, all, an ambiguous name, its
+    Wikipedia page); the generations, `sefaria_generation_*` (tannaim, amoraim, zugot, between them); and the reader's
+    menu, `sefaria_mark_*` and `sefaria_copy_*` for a sugya, a Mishnah and a story (47 strings).
+  - Sefaria's data as a pack of its own, under a comment after Sefaria's block (`features/sefaria/pack/`, the user's word
+    of 2026-11-27, "עשה זאת ויציע אוטומטית ויזהה עדכונים לאותו קובץ"): the settings' card, `sefaria_pack_title` ("התוכן של ספריא (ניסיוני)") and its
+    description (what the data is, the folder `pardes-sefaria` beside the library, read by line), the folder's state
+    (`…_installed`, `…_missing`), what is out (`…_checking`, `…_none`, `…_current`, `…_available`), the buttons
+    (`…_download`, `…_update`, `…_remove`, `…_cancel`), the download's `…_progress` and `…_problem`, the box
+    `sefaria_pack_prompt` ("להציע בכל הפעלה, עד שיותקן"), and `sefaria_pack_needed`, the hint where a feature of the data
+    shows it is missing (16 strings).
+  - The pane of the area beside a search's results, under a comment after Sefaria's block, at the file's end: its
+    name and its button's in the search's end bar, `search_area_pane` ("על החיפוש"), and the button's tooltip,
+    `search_area_pane_tooltip` (what the pane shows, and that it is dragged to any side, sized and opened in a window of
+    its own).
 - **Why:** Zayit keeps every interface text here, in Hebrew (`AGENTS.md`), so Pardes's features do too. Pardes's own
   texts that replace Zayit's (the app's name, the about texts) are not here but in the brand overlay
   (`branding/pardes/composeResources`).
@@ -2837,17 +3009,21 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/settings/ui/DataSettingsScreen.kt`
 
-- **Change:** modified, +20 −7 lines. Feature: Library location, Semantic search packs, No error reports, The user's PDF books.
+- **Change:** modified, +24 −7 lines. Feature: Library location, Semantic search packs, No error reports, The user's PDF books,
+  Sefaria's content.
 - **What:**
-  - Three Pardes cards before the reset: `LibraryLocationCard()`, `SemanticPackCard()` and, with a comment, the
-    folders of the user's PDF books, `PdfBooksCard()` (the daf's layouts card stood among them until 2026-11-10, and the feedback's sending card
-    until 2026-11-12: each is in a settings page of its own); its import.
+  - Four Pardes cards before the reset: `LibraryLocationCard()`, `SemanticPackCard()`, with a comment Sefaria's data,
+    `SefariaPackCard()` (its pack beside the library, since 2026-11-27), and, with a comment, the folders of the user's
+    PDF books, `PdfBooksCard()` (the daf's layouts card stood among them until 2026-11-10, and the feedback's sending card
+    until 2026-11-12: each is in a settings page of its own); their imports.
   - The error-reports card only when `isErrorReportingAvailable`, with a comment.
-- **Why:** each card is the settings page of a Pardes feature (`58586e1a`, `77f5349b`; the PDF books' folders, request 44); a build without a DSN sends no reports (`fabcf4e8`).
+- **Why:** each card is the settings page of a Pardes feature (`58586e1a`, `77f5349b`; the PDF books' folders, request 44;
+  Sefaria's data, the user's word of 2026-11-27, "עשה זאת ויציע אוטומטית ויזהה עדכונים לאותו קובץ"); a build without a DSN sends no reports (`fabcf4e8`).
 - **Kind:** Pardes feature hooks.
 - **Merge risk:** small: one call per card in Zayit's column, and one `if` around its last card.
-- **Smaller:** the three cards could be one `PardesDataCards()` call.
-- **Tests:** `SemanticPackCardUiTest`; the other cards have none (the PDF books', tried in the app).
+- **Smaller:** the four cards could be one `PardesDataCards()` call.
+- **Tests:** `SemanticPackCardUiTest`; `SefariaPackTest` (the card's downloads); the other cards have none (the PDF
+  books' and Sefaria's, tried in the app).
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/settings/navigation/SettingsDestination.kt`
 
@@ -2944,22 +3120,42 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/settings/ui/FontsSettingsScreen.kt`
 
-- **Change:** modified, +38 −10 lines. Feature: Daf view, User fonts.
+- **Change:** modified, +41 −11 lines. Feature: Daf view, User fonts.
 - **What:** two `FontSettingCard`s after Zayit's last, the daf's Gemara and its Rashi and Tosafot; their two imports.
   The daf's checkboxes that stood here too (the unsure lines, the review) are in `DafSettingsScreen.kt` since
   2026-11-10; the fonts stay here, with the other fonts, as the user asked on 2026-11-11.
   - The user fonts (comments marked "Pardes:"): the lists offer the fonts the user added after the catalog's
-    (`UserFonts.fonts`), so `FontSettingCard` takes the fonts' codes in place of `FontOption`s, and a user font of
-    the setting whose file is gone is listed as missing (`withMissingFont`); `UserFontsCard()` after the six cards;
-    the `FontOption` import gone, four imports.
-- **Why:** as for `FontsSettingsEvents.kt`; the user fonts, the user asked on 2026-11-11 (request 25 of `docs/DESKTOP_STAGE2.md`) to add fonts of their own; and on 2026-11-12 that they go into the backup.
+    (`UserFonts.fonts`, by their `shortName`), so `FontSettingCard` takes the fonts' codes in place of `FontOption`s,
+    and a user font of the setting whose file is gone is listed as missing (`withMissingFont`); `UserFontsCard()`
+    after the six cards; the `FontOption` import gone, four imports.
+  - The card's `ListComboBox` keys its rows by the fonts' codes (`itemKeys`, a comment marked "Pardes:"), and
+    `FontSettingCard` is `internal` (Zayit's is private), for its UI test.
+- **Why:** as for `FontsSettingsEvents.kt`; the user fonts, the user asked on 2026-11-11 (request 25 of `docs/DESKTOP_STAGE2.md`) to add fonts of their own; and on 2026-11-12 that they go into the backup. The keys: Jewel's `ListComboBox` of strings keys its rows by
+  their text, and two fonts of the user's of one family's name (a font's regular and bold files, or one file added
+  twice) closed the app as a list opened (the user's report of 2026-11-26; `Key "David" was already used` in
+  `FontSettingCardUiTest` without the keys).
 - **Kind:** Pardes feature hook.
 - **Merge risk:** small to medium: a block after Zayit's last card, and the card's list of fonts from codes, which a
   Zayit change of the card meets.
 - **Smaller:** already near minimal.
-- **Tests:** none of the screen; `UserFontsTest`; the font added and chosen were tried in the app.
+- **Tests:** `FontSettingCardUiTest` (the card); `UserFontsTest`; the font added and chosen were tried in the app,
+  and two fonts of one name added, their list opened and each chosen (2026-11-26).
 
 ### Home widgets
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/ArrangeLayout.kt`
+
+- **Change:** modified, +2 −0 lines. Feature: The Home's "arrange" for more widgets.
+- **What:** `arranged` hands a list of more than `MAX_ARRANGED_AT_ONCE` widgets to `arrangedInGroups`
+  (`ArrangeInGroups.kt`), under a comment marked "Pardes:"; every list of fewer is arranged as before.
+- **Why:** the search keeps two tables of an entry a subset of the widgets placed, so each widget more doubles its
+  memory: the gallery's 20 widgets, all placed, were its most, and Sefaria's two widgets made it run out of memory
+  (`HomeWidgetsLayoutTest`). A Home seldom holds that many, as the user said on 2026-11-27 ("בדרך כלל לא כל
+  הווידגטים על מסך הבית"), but the one that does must not stop the app.
+- **Kind:** fix of Zayit's code (it holds for Zayit as well, at its next widget).
+- **Merge risk:** small; one line at the function's head.
+- **Smaller:** already minimal.
+- **Tests:** `HomeWidgetsLayoutTest` (the gallery's 22 widgets arranged, no hole, every widget within its limits).
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/ToolWindows.kt`
 
@@ -3010,7 +3206,7 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/library/DictionaryWidget.kt`
 
-- **Change:** modified, +171 −23 lines. Feature: Klei Kodesh dictionary, Dictionary window.
+- **Change:** modified, +206 −24 lines. Feature: Klei Kodesh dictionary, Dictionary window, Sefaria's content.
 - **What:**
   - `Dictionary` gains a `source` (`BOOK`, `INDEX`, `TEXT`) and an `attribution`, and six entries: four books of the
     library read through Klei Kodesh's index of headwords (מצודת ציון, the Malbim's ביאור המילות, מיקרופדיה תלמודית,
@@ -3029,15 +3225,24 @@ alone. Every entry below that says "Search in categories" is part of that revers
     from `lookupAsRead` in place of `lookup`: a word no entry begins with is found without its prefix letters.
   - The entry page shows a text entry's text and attribution, and no "open in the book" button for it; the options page
     marks Klei Kodesh's dictionaries ("· כלי קודש").
+  - `KRUPNIK`, the last entry, under a comment marked "Pardes:": Krupnik and Silberman's dictionary of the Talmud
+    (1927, public domain), a `TEXT` dictionary read from `KrupnikDictionary.entries()` (Sefaria's text, from its pack
+    beside the library: none without it) in place of
+    Klei Kodesh's pack, in `readDictionaries`' `TEXT` branch, and marked "· ספריא" in the options page (a `when` in
+    place of the `if`), with its import. Since the pack (2026-11-27), Krupnik's entries are kept for the revision of
+    Sefaria's data they were read at (`krupnikRevision`, set as they are read) and forgotten once it moved on
+    (`forgetStaleKrupnik`, at the top of `readDictionaries`), and the card's read takes `SefariaData.revision` as a key:
+    a card that read Krupnik before the pack was downloaded has its entries as soon as it is, without a restart; three
+    places under comments marked "Pardes:", with their imports.
 - **Why:** more dictionaries and related words in the Home's dictionary card, from Klei Kodesh's Kitvei Hakodesh data
   (`66ae16e8`, `4f86ba1e`, `389f2438`); HaMichlol's definitions were taken out again before release (`f405bb7f`). The
   dictionary opened from the Tools menu is ready to type in, and the reader's menu opens it on a word, as the user asked
-  on 2026-11-09.
+  on 2026-11-09. Krupnik's dictionary is Sefaria's content the user chose on 2026-11-26.
 - **Kind:** Pardes feature in Zayit's file.
 - **Merge risk:** medium: Zayit's `readDictionaries` body was moved into `readBook`, so a Zayit change there conflicts.
 - **Smaller:** `readIndexed`, `titleVariants` and `RelatedWords` could move to `KleiKodeshDictionary.kt`; keeping Zayit's
   reading code where it was would avoid the move.
-- **Tests:** `KleiKodeshDictionaryTest`, `KleiKodeshDictionaryE2ETest`, `DictionaryWindowUiTest`, `DictionaryLookupTest`.
+- **Tests:** `KleiKodeshDictionaryTest`, `KleiKodeshDictionaryE2ETest`, `DictionaryWindowUiTest`, `DictionaryLookupTest`. `SefariaDataTest` (Krupnik's rows, and the repository's in the pack), `SefariaPackTest` (Krupnik read again once the pack is put in place or taken out); Krupnik's entry tried in the app (בסורא).
 - **Notes:** the attributions and the "· כלי קודש" mark are Hebrew literals in Kotlin, as the file's dictionary labels
   already were in Zayit; ktlint left one `if (kind ==` broken over three lines.
 
@@ -3270,11 +3475,14 @@ alone. Every entry below that says "Search in categories" is part of that revers
 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/WidgetSizesScreenshotTest.kt`
 
-- **Change:** modified, +15 −2 lines. Feature: Learning split widget, Home widgets loading, Daily study plans, PDF reading experiment.
+- **Change:** modified, +19 −2 lines. Feature: Learning split widget, Home widgets loading, Daily study plans, PDF reading experiment,
+  Sefaria's content.
 - **What:** it waits until no card shows `WIDGET_LOADING_TAG` (`OFF_MAIN_TIMEOUT_MS`, 10 s) before measuring, and leaves
   out the learning split widget, which reads its books' titles in the library, and the study plans, whose parts come from
   their books' tables of contents, as the dictionary is left out, and the PDF reader, an experiment that draws a file
-  opened and is no card; the class KDoc and the list's comment say so.
+  opened and is no card; the class KDoc and the list's comment say so. Sefaria's two tools are measured on the
+  repository's data, built into the file the app reads (`SefariaPackBuilder.showRepositoryData()`, `hideData()` after),
+  with a comment: the app has its data only from its pack beside the library, which the test has none of.
 - **Why:** the cards read off the UI thread were measured while loading (`022af5bb`); the learning split widget has no
   library in the test (`0083381e`; `LearningSplitCardUiTest` draws it), nor do the study plans (`StudyCardUiTest` draws
   their card).
@@ -7426,15 +7634,18 @@ Hooks: `addons/quotelinks/disabled/…/InstalledQuoteLinks.kt`, `main.kt`.
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/quotelinks/TextLinks.kt`
 
 - **Feature:** Links in the texts.
-- **Size:** 30 lines.
-- **What:** `TextLinks`, Zayit's `QuoteLinksFeature` as Pardes's two kinds of links: `VerseLinks` and `NoteLinks`, made
-  when `library` is given, once the app's graph is made. A book is covered when one of them covers it, and its lines
-  are decorated by that one; until `library` is given no book is covered, and the reader loads the lines as they are.
+- **Size:** 39 lines.
+- **What:** `TextLinks`, Zayit's `QuoteLinksFeature` as Pardes's kinds of links: `VerseLinks` and `NoteLinks`, made
+  when `library` is given, once the app's graph is made, and over them `SageLinks` (Sefaria's content), the names of
+  the sages in the Mishnah and the Talmud. A book is covered when one of them covers it, and its lines are decorated
+  by that one, then by the sages' links (a word of a verse quoted stays the verse's); until `library` is given no book
+  is covered, and the reader loads the lines as they are.
 - **Reached from:** `addons/quotelinks/disabled/…/InstalledQuoteLinks.kt` (`installedQuoteLinks`), which Zayit's
   `ContentUseCase.buildLinesPager` reads; `main.kt` sets `library`.
 - **Follows:** Zayit's `TalmudQuoteLinks` in `addons/quotelinks/enabled` (an object implementing the feature); Pardes's
   `InstalledSemanticSearch` for a community build that plugs its own.
-- **Tests:** none of its own; `VerseQuotesTest`, `NoteLinksTest` and `LibraryLinksTest` for what it joins.
+- **Tests:** none of its own; `VerseQuotesTest`, `NoteLinksTest`, `SageLinksTest` and `LibraryLinksTest` for what it
+  joins.
 - **Notes:** `library` is a global set at start, as the feature itself is one (`installedQuoteLinks`): the reader
   reaches it without the graph.
 
@@ -7461,7 +7672,7 @@ Hooks: `addons/quotelinks/disabled/…/InstalledQuoteLinks.kt`, `main.kt`.
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/quotelinks/VerseQuotes.kt`
 
 - **Feature:** Links in the texts.
-- **Size:** 269 lines.
+- **Size:** 270 lines.
 - **What:** the finding and the writing of a verse's quote in a line, with no library.
   - `comparedLetters`: a word as it is compared, its letters without nikud and teamim and without ו and י, which a
     quote in the Talmud spells as it pleases (בשכבך for ובשכבך), the Name one word however written (ה׳, יי, אלקים).
@@ -7474,7 +7685,8 @@ Hooks: `addons/quotelinks/disabled/…/InstalledQuoteLinks.kt`, `main.kt`.
   - `withVerseLinks`: each verse's quotes, the longer first (up to three passes, a word linked once), then a word quoted
     by itself that one verse alone has (״לָכֶם״), then the quotes of the `near` verses, those of the lines before, told by
     three words or more; written as `<a class="ref" href="seforim://line/<id>">`, the library's
-    own citation, which the reader already draws and opens. A link crosses no tag and no quote mark.
+    own citation, which the reader already draws and opens. A link crosses no tag and no quote mark
+    (`appendLinked`, internal, its link's `href` given: `SageLinks` writes the sages' links with it).
 - **Reached from:** `VerseLinks.decorate`.
 - **Follows:** Zayit's `LineReferences.kt` (top-level `internal` functions, constants at the file's end).
 - **Tests:** `VerseQuotesTest`.
@@ -7536,7 +7748,7 @@ Hakodesh data, with their permission. Hooks: `DictionaryWidget.kt`, `strings.xml
 - **Size:** 236 lines.
 - **What:** `KleiKodeshPack`, Klei Kodesh's data read from `kleikodesh/dictionary.tsv.gz` (the index of headwords of four
   books of the library, two text dictionaries, and the links between synonyms and spellings), `DictionarySource`,
-  `RelationKind`, `RelatedWord`, `IndexedHeadword`; `indexedEntries` (an index entry kept only when its line in this
+  `RelationKind`, `RelatedWord`, `IndexedHeadword` (`TEXT` is also Krupnik's dictionary, Sefaria's text); `indexedEntries` (an index entry kept only when its line in this
   library holds its headword, a heading read up to the next entry), `linesToRead`, `textEntries` (words of no book, with
   ids of their own), and `letters` (letters alone, final forms as the others).
 - **Reached from:** `DictionaryWidget.kt`.
@@ -7653,11 +7865,12 @@ which comes first and needs no free space for it. Hooks: `main.kt`,
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/framework/database/LibraryLocation.kt`
 
 - **Feature:** Library location.
-- **Size:** 532 lines.
+- **Size:** 535 lines.
 - **What:** `LibraryLocation`, where the library is and where it goes: `installDir` (the app's databases folder unless
   the user chose another), `chooseInstallDir` with its `Problem`s, `move` (a rename on one drive, a checked copy across
-  drives, the semantic pack's folders carried along, `NAMES` (with `pardes-daf` and, since request 56, the
-  scans' pages cut into images, `pardes-scans`), `LEFTOVERS`), the copies kept (`copies`, `isKeptCopy`,
+  drives, the semantic pack's folders carried along, `NAMES` (with `pardes-daf`, since request 56 the scans'
+  pages cut into images, `pardes-scans`, and since 2026-11-27 Sefaria's data, `pardes-sefaria`), `LEFTOVERS` (with
+  `.pardes-sefaria-download`)), the copies kept (`copies`, `isKeptCopy`,
   `deleteCopy`, switching back), a move killed half way undone or finished, `freeBytes`/`totalBytes`, `currentDir`.
 - **Reached from:** `main.kt` (through `PendingLibraryMove`), the onboarding's `DownloadUseCase`, `ExtractUseCase`,
   `AvailableDiskSpaceUseCase`, `InstallLocationRow`, `DatabaseCleanupUseCase.kt`, `DataSettingsViewModel.kt`,
@@ -8061,12 +8274,13 @@ open-core seam), `SemanticSearchEngine.kt`, `SearchResultScreen.kt`, `SearchResu
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/semantic/pack/SemanticPackReleases.kt`
 
 - **Feature:** Semantic search packs.
-- **Size:** 130 lines.
+- **Size:** 133 lines.
 - **What:** `SemanticPackReleases`, the packs released with `semantic-*` tags: the GitHub API's list, or the site's copy
-  when the API cannot be reached; the newest pack, and of its builds the installed library's, else the newest library's;
+  when the API cannot be reached (`list`, the semantic packs' copy by default, Sefaria's data's own when it asks for it,
+  `siteUrl`, since 2026-11-27); the newest pack, and of its builds the installed library's, else the newest library's;
   what a pack's manifest says it holds (`infoOf`). The lists are read through `ReleaseLists`, shared with the daf's.
 - **Reached from:** `SemanticPackViewModel.kt`, `SemanticPackCard.kt`, `SemanticPackInstaller.kt`,
-  `PendingSemanticPack.kt`, `IndependentSemanticSearch.kt`, `StartOffers.kt`.
+  `PendingSemanticPack.kt`, `IndependentSemanticSearch.kt`, `StartOffers.kt`, `SefariaPack.kt` (`list`).
 - **Follows:** Zayit's `GitHubReleaseFetcher` use for library releases.
 - **Tests:** `SemanticPackReleasesTest`.
 
@@ -8402,7 +8616,8 @@ Hooks: `LuceneLookupSearchService.kt`, `AppCoreBindings.kt`, `SearchHomeViewMode
   the categories right under it (`ofNamedCategory`, `NAMED_CATEGORY_DEPTH`), rank after the titles typed whole or begun
   and before the titles that only hold the name, in the library's order: `תנך` lists בראשית before אור הישר (תנך), as
   the user asked on 2026-11-10.
-- **Reached from:** `LuceneLookupSearchService.kt` (`titleIndex`), `BookTitleIndexLoader.kt`, `AppCoreBindings.kt`.
+- **Reached from:** `LuceneLookupSearchService.kt` (`titleIndex`), `BookTitleIndexLoader.kt`, `AppCoreBindings.kt`;
+  `SefariaData.kt` (Sefaria's topics and persons found by name, through `searchAuthors`).
 - **Follows:** Klei Kodesh's Kitvei Hakodesh search, in spirit; Zayit's lookup index stays behind it for what it misses.
 - **Tests:** `BookTitleIndexTest`, `TitleSearchE2ETest`, `TitleSearchBench`.
 - **Notes:** with some 20 functions it passes `detekt.yml`'s 15.
@@ -8733,9 +8948,9 @@ and categories picked with Tab. Zayit dropped the category scope on purpose; see
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/domain/CategoryScopeSearchTest.kt`
 
 - **Feature:** Search in categories (base books).
-- **Size:** 105 lines.
+- **Size:** 106 lines.
 - **What:** over the dev database (skipped without it), a category searched in its base books alone finds in its texts
-  only, not in their commentaries.
+  only, not in their commentaries. The line of common sources is a relaxed mock.
 - **Reached from:** the JVM tests.
 - **Follows:** Zayit's search integration tests (`SearchIntegrationTestBase`).
 - **Tests:** it is one (end to end).
@@ -8779,27 +8994,233 @@ and categories picked with Tab. Zayit dropped the category scope on purpose; see
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/ScopeFlowBench.kt`
 
 - **Feature:** Search in categories.
-- **Size:** 315 lines.
+- **Size:** 316 lines.
 - **What:** a `main` that times a search as the reader waits for it: `SearchResultViewModel` over the engines the app
   builds (`provideSearchEngine`'s, `LibraryCategories` over catalog.pb), on the library `SEFORIMAPP_DATABASE_PATH`
   names, the screen's flows collected; from a search's start to its first results, its tabs and its end, in eight
   scopes (the whole library, a book, three books, a small category, תלמוד, הלכה, אחרונים on the Bavli, ראשונים and
   אחרונים together), then the first two tabs picked and all again, and the library's order with a tab in it; the cold
-  first round apart.
+  first round apart. The line of common sources is a relaxed mock.
 - **Reached from:** run by hand (docs/scope-search-speed/README.md).
 - **Follows:** `CategoryScopeSearchTest` (the view model built in a test), `ScopeSearchBench` and `CategorySearchBench`.
 - **Tests:** a bench.
 
+### Common sources line
+
+Up to three sources: the book lines that many of the first twenty results link to (`docs/COMMON_SOURCES_PLAN.md`, the
+rule measured in pardes-semantic's `eval-real/common_source.py`), each its place and its text, a click showing it in
+the preview beside the results. The plan's first version, built for the user's mockup (2026-11-26), a line
+above the results at first; since 2026-11-27 they show in the area beside the results (The search's area, below), in
+every search the user makes, read from the results shown (the user's word of 2026-11-27: "תסיר את כל ההגבלות"; the rule
+was measured on a search everywhere, in the base books, by relevance, with the meaning search). Since the same day's
+"אני רוצה מקור בלי קשר למה הגבילו בחיפוש", lines of any book, and when no line is linked from three books of the
+page (a search in one book, or in few), those linked from two of its results, else any line a result links to. A
+running read is not
+yet stopped when another search starts. The hooks in Zayit's files are in `SearchResultViewModel.kt`
+(`commonSourcesFlow`), `SearchResultScreen.kt` (through the area), `TabsContent.kt` and `strings.xml`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/domain/CommonSources.kt`
+
+- **Feature:** Common sources line.
+- **Size:** 91 lines.
+- **What:** the rule, pure code: `CommonSources.pick` takes the page (its results as lineId and bookId), the ends of
+  their links (`LinkEnd`) and the base books, and gives up to three `CommonSourcePick`: lines of any book at the other
+  end of a link, neither the result itself nor one of the first three: those linked from at least three books of the
+  page (`MIN_BOOKS`), the most books first, then a base book, then the place in the page, then the id, as measured;
+  when no line is (a search in one book, or in few), those linked from at least two of its results (`MIN_RESULTS`),
+  else any line a result links to (the user's word of 2026-11-27, "אני רוצה מקור בלי קשר למה הגבילו בחיפוש"), the
+  most books first, then a base book, then the most results, then the earliest result linking to it. Those linked from
+  half the first's books or more, each with the page's lines that link to it (`from`, in the page's order).
+- **Reached from:** `CommonSourcesQueries`.
+- **Follows:** `docs/COMMON_SOURCES_PLAN.md`'s sketch of it, and pardes-semantic's `eval-real/common_source.py`, which
+  is the same where a line is linked from three books, with a base books' search's links to base books alone.
+- **Tests:** `CommonSourcesTest`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/framework/search/CommonSourcesQueries.kt`
+
+- **Feature:** Common sources line.
+- **Size:** 124 lines.
+- **What:** `CommonSource` (what the area shows: the line, its book, its label, the books linking to it, its text, its
+  book's title and its index to show it in the preview, and the page's lines that link to it) and
+  `CommonSourcesQueries.line`: on a read-only connection of its own (`open_mode=1`, the path as a plain file name, not
+  `?mode=ro`), opened for each read and closed after it, the page's links from the `link` table in both directions, the
+  base books (the catalog's, else the database's, kept for the run), `CommonSources.pick`, and each pick's label (its
+  `heRef` with its spaces collapsed, else its book's title) and text (its HTML as Jsoup's text, without cantillation,
+  section marks or the verse number before it). None for an empty page, with no connection opened.
+- **Reached from:** `CommonSourcesReader`.
+- **Follows:** `CommentaryLinks` (the library read on a connection of its own); not through `SeforimRepository`, whose
+  queries keep a part of the links only (the plan's measurement: 8 right sources of 28).
+- **Tests:** none of its own; its rule's are `CommonSourcesTest`, and the sources were seen in the app on the whole
+  library, light and dark (2026-11-26), then with their texts in the area (2026-11-27).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/framework/search/CommonSourcesReader.kt`
+
+- **Feature:** Common sources line.
+- **Size:** 26 lines.
+- **What:** `CommonSourcesReader`, the app's `CommonSourcesQueries`: on `DatabasePathProvider`'s library, with
+  `CatalogCache`'s base books, which order the sources.
+- **Reached from:** `SearchResultViewModel` (its constructor).
+- **Follows:** `CommentaryLinks` and `CatalogCache` (Metro's `@Inject`, `@SingleIn(AppScope::class)`).
+- **Tests:** none.
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/domain/CommonSourcesTest.kt`
+
+- **Feature:** Common sources line.
+- **Size:** 160 lines.
+- **What:** the rule alone (three books needed while a line has them, a book counted once, else two results, in a page
+  of one book too, else any line a result links to, the first three never a source, no link of a line to itself, a line
+  of any book, the order in each case, the half cut, the lines linking to a source in the page's order), and against
+  `common-sources-e100.json.gz`, a base books' search's links to base books alone as measured: eval-100's 95 pages give
+  the line measured where it has one (47 pages) and lines linked from fewer books only where it has none (45 of the 48
+  others), and with the fused list's order after the page, `common_source.py`'s.
+- **Reached from:** the JVM tests.
+- **Follows:** `HfTokenizerParityTest` (a gzipped fixture of pardes-semantic's).
+- **Tests:** it is one.
+
 #### `SeforimApp/src/jvmTest/resources/search/common-sources-e100.json.gz`
 
-- **Feature:** Common sources line (planned).
+- **Feature:** Common sources line.
 - **Size:** binary.
 - **What:** the eval-100 questions' results and the common sources expected for them (215 KB gzipped), for a parity test
-  of the common sources line above the results (`docs/COMMON_SOURCES_PLAN.md`), added with the semantic search
+  of the common sources beside the results (`docs/COMMON_SOURCES_PLAN.md`), added with the semantic search
   (`20e2fa81`).
-- **Reached from:** nothing yet: no test reads it, and `CommonSources` is not written.
+- **Reached from:** `CommonSourcesTest`.
 - **Follows:** Pardes's own data.
-- **Tests:** a fixture of a test still to write.
+- **Tests:** the fixture of `CommonSourcesTest`.
+
+### The search's area
+
+One area at the top of the passage's pane beside the search's results, in place of Zayit's panel of a book or an author,
+Sefaria's topic card and the line of common sources above the results (the design's ד with ב, which the user chose on
+2026-11-27 from the mockups of the day before): what the query names, a book, an author, a person of Sefaria's or a
+topic, one person's faces together (a person and a topic by Sefaria's id, an author and either by two names shared),
+the first in full and the others on its "גם:" line, where a click shows one in full; then the sources the first results
+link to, each with its text. A book or an author stays Zayit's panel, which takes the rest of the area under its details
+(`EntityPanel`'s `extra`); a person or a topic, and the sources alone, are a card of the same look. Since 2026-11-27 the
+area is a pane of the dock, as the user asked of build 87 ("שיוכלו לשלוט בגובה ומיקום חלונית הנושאים"): "על החיפוש", a column beside the passage at first,
+which the reader drags to any side, sizes and pulls out into a window of its own as any pane of the reader, open while
+its search names something or links to sources; one button in the search's end bar shows or hides it (the section after
+the next). The hooks in Zayit's code are in `SearchResultScreen.kt`, `TabsContent.kt` and `ReaderPanes.kt`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/SearchFacets.kt`
+
+- **Feature:** The search's area.
+- **Size:** 86 lines.
+- **What:** the area's rule, pure code: `Facet` (a book, by its title or by its acronym, an author, a person or a topic
+  of Sefaria's, with its id and names), `AreaEntity` (one entity's facets, its `main` first), and
+  `SearchFacets.entities`: a person and a topic of Sefaria's are one when they share the id, an author and either of
+  them when they share two names at least by `searchKey` (`SHARED_NAMES`; one name alone joins persons apart, the רא"ש
+  and the topic ראש), a book never; the entities ordered a book named by its title, an author, a person, a book named by
+  its acronym, a topic.
+- **Reached from:** `SearchArea`.
+- **Follows:** Zayit's `SearchEntityFinder` (a book's title before an author, an author before a book's acronym), whose
+  order it extends to Sefaria's persons and topics.
+- **Tests:** `SearchFacetsTest`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/SearchArea.kt`
+
+- **Feature:** The search's area.
+- **Size:** 306 lines.
+- **What:** `SearchArea`: Sefaria's person and topic the query names (`SefariaSages.named`, `SefariaTopics.named` with
+  sources), read off the UI thread and again once the data is put in place or taken out (`SefariaNamed`, internal,
+  which the pane's demand reads too; none without the data); the facets of Zayit's entity and of them ordered and joined
+  by `SearchFacets`; the entity shown, the first or the one picked on the "גם:" line (`AlsoLine`: a pill each, its kind,
+  its name and what it holds, a click showing it); a book or an author in Zayit's panel (`panel`), with the lines of the
+  person's faces of Sefaria's under it (`PersonFacets`: `SageLine`, `TopicLine`, the credit); a person (`SageDetails`)
+  or a topic (`TopicDetails`) in a card of the panel's look (`AreaCard`); and under them the sources (`SourcesPart`,
+  `AreaSources.kt`), a click on one showing it in the preview (`onShowSource`), as a result is (its count, which
+  narrowed the results to those that link to it, is gone since 2026-11-27). One column that scrolls; `wide` (the pane far wider than tall, docked under the
+  results), what the query names beside the sources, each scrolling on its own (`NAMED_SHARE` of the width). Nothing
+  when the query names nothing and no source is common to its results.
+- **Reached from:** `SearchAreaPane.kt` (the area's pane of the dock; until 2026-11-27, `SearchResultScreen.kt`'s
+  passage pane).
+- **Follows:** Zayit's `EntityPanel` (its card: the pane's `card()`, 16 dp in, 8 dp between) and `SearchStatusLine`
+  (`ResultLink`, the grey of `readingSecondary`), and the topic card of Sefaria's content, which it takes in.
+- **Tests:** `SearchPanelsSettingsUiTest` (the topic shown, a source alone opened, the wide layout); the rule's are
+  `SearchFacetsTest`; seen in the app on the whole library (שבת, רמב"ם, רבא, ברכת כהנים, שמע ישראל, 2026-11-27; in its
+  pane, חנוכה and רבא, in a column, under the results and in a window of its own).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/AreaPerson.kt`
+
+- **Feature:** The search's area.
+- **Size:** 244 lines.
+- **What:** a person of Sefaria's in the area: `SageDetails` (its name and kinds, its generation, its description, its
+  teachers and students as links to their pages, how many lines of the library mention it (`placeCount`) and the four
+  books most of them are in as thin bars with their counts (its lines read from the file off the UI thread), its topic's line when it has one, "לדף החכם" and the credit), and the
+  lines of an author's faces of Sefaria's (`SageLine`, `TopicLine`), each with the way to its page in Sefaria's windows.
+- **Reached from:** `SearchArea`.
+- **Follows:** the persons' window of Sefaria's content (`SagesTool`'s `SagePage`: the teachers, the students, the lines
+  by book), and the dataviz rules for the bars (one series, no legend, values beside, the data end rounded).
+- **Tests:** none of its own; seen in the app (רבא, 2026-11-27).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/AreaSources.kt`
+
+- **Feature:** The search's area.
+- **Size:** 109 lines.
+- **What:** the area's sources: `SourcesPart` (a title with the page they are read from, then each source, `SourceRow`:
+  its place in the accent's colour, underlined while the pointer is on it, over its text in the book font, two lines at
+  most, a click anywhere on it showing it in the preview, as a click on a result does) and `CommonSource.asResult` (a
+  source as a result of its own line, for the preview). Each source's count of the books linking to it ("3 ספרים"),
+  which narrowed the results to them, and the line over the narrowed list are gone, as the user asked on 2026-11-27:
+  "למה צריך להיות רשום ליד כל אחד 3 ספרים? גם רואים מיד כמה מקורות יש. לחיצה גם מסננת את התוצאות - אין בזה צורך שרק תציג את הספר כמו שלחיצה על תוצאה בחיפוש עושה ואז לחיצה על הספר פותחת לשונית".
+- **Reached from:** `SearchArea`; `SearchAreaPane.kt` (`asResult`).
+- **Follows:** the line of common sources it replaces (`SearchStatusLine`'s grey 13 sp text), and Zayit's `ResultLink`
+  (the accent, the underline on hover, the hand) for the whole source.
+- **Tests:** `AreaSourcesTest`, `SearchPanelsSettingsUiTest`; seen in the app (שמע ישראל: the source in the preview,
+  2026-11-27).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/SearchAreaPane.kt`
+
+- **Feature:** The search's area pane.
+- **Size:** 170 lines.
+- **What:** `SearchAreaPane`: the pane of the area beside a search tab's results, Zayit's `PaneHeader` ("על החיפוש",
+  also its grip, its hide sending `ToggleSearchArea`) over `SearchArea`, the tab's query, the book or author it names
+  (none when the details pane shows its book, Zayit's rule), the sources its first results link to, a source shown in
+  the preview (`onRequestBreadcrumb`, `onPreviewLine` of `asResult()`), Zayit's `EntityPanel` as the area's panel, side by side once the pane is at least 720 dp wide and 1.8 times wider than
+  tall (`WIDE_MIN_WIDTH`, `WIDE_RATIO`); `rememberSearchAreaShown`, the pane's demand: asked for
+  (`SearchPanelsSettings.area`), and its search naming a book, an author, a person or a topic (read again once
+  Sefaria's data is put in place or taken out), or linking to sources, a
+  search that names nothing closing it once it is no longer loading and `SETTLE_MS` passed, so that a search on its way
+  or a source read late does not close and open it again; `SearchAreas` (Metro-injected, one in the app), whether each
+  search tab has its pane open, so that a tab selected again opens it at once.
+- **Reached from:** `ReaderPanes.kt` (`ReaderPane.SearchArea`'s demand and body); `AppGraph.searchAreas`
+  (`SearchAreas`).
+- **Follows:** Zayit's panes (`BookDetailsPane`: `PaneHeader` over the content, the search's view model and actions of
+  the tab, `tabSearchViewModel`, `rememberSearchShellActions`), `LineTopicsPane` (the header's hover), and `SearchTrees`
+  (a tab's state kept by its id, app-scoped).
+- **Tests:** `SearchAreasTest`, `SearchPanelsSettingsUiTest`; tried in the app on the whole library (חנוכה, רבא, מאי
+  חנוכה: in a column beside the passage, dragged under the results and its height dragged, pulled out into a window,
+  docked back, dragged to the left and its width dragged; no pane for a search that names nothing, 2026-11-27).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/SearchAreasTest.kt`
+
+- **Feature:** The search's area pane.
+- **Size:** 18 lines.
+- **What:** each tab's pane open or closed apart.
+- **Reached from:** the JVM tests.
+- **Follows:** `AreaSourcesTest` (pure code, small inline cases), names in backticks as Zayit's.
+- **Tests:** it is one.
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/AreaSourcesTest.kt`
+
+- **Feature:** The search's area.
+- **Size:** 15 lines.
+- **What:** a source as a result of its own line, for the preview.
+- **Reached from:** the JVM tests.
+- **Follows:** `SearchFacetsTest` (pure code, small inline cases), names in backticks as Zayit's.
+- **Tests:** it is one.
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/area/SearchFacetsTest.kt`
+
+- **Feature:** The search's area.
+- **Size:** 71 lines.
+- **What:** the rule's cases: a tractate before the topic of its name and apart from it; an author and a topic sharing
+  two names one person, the author first; one name shared not enough; a name written twice counted once; a person and
+  a topic one by their id alone; the order of an author, a person, a book named by its acronym and a topic; a book never
+  joined to a person; nothing named, no entity.
+- **Reached from:** the JVM tests.
+- **Follows:** `CommonSourcesTest` (a pure rule with small inline cases), names in backticks as Zayit's.
+- **Tests:** it is one.
 
 ### Feedback: grades of search results, and sending them
 
@@ -9189,22 +9610,26 @@ front rather than opening twice. Hooks: `SettingsWindow.kt`, `SettingsWindowStat
 A font from a TTF or OTF file can be added in Settings › גופנים since 2026-11-12, as the user asked: it is copied into
 the app's data folder (fonts/), offered in all six lists of fonts after the catalog's, can be taken out, and goes into the
 backup. A font whose file is gone shows the default font and is listed as missing; one without Hebrew letters is added
-with a warning. Hooks: `FontCatalog.kt`, `FontsSettingsScreen.kt`, `UserDataBackup.kt`, `PendingUserDataRestore.kt`,
-`strings.xml`.
+with a warning. Two fonts of one family's name are listed with their files' names, and the lists keep them apart by
+their codes (2026-11-26: two of one name closed the app as a list opened; the names, as the user asked on 2026-11-27).
+Hooks: `FontCatalog.kt`, `FontsSettingsScreen.kt`, `UserDataBackup.kt`, `PendingUserDataRestore.kt`, `strings.xml`.
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/core/presentation/typography/UserFonts.kt`
 
 - **Feature:** User fonts.
-- **Size:** 138 lines.
+- **Size:** 161 lines.
 - **What:** `UserFonts`, the fonts in a folder (`shared`: the data folder's fonts/, `FileKit.filesDir`; `sharedOrNull`
-  where FileKit is not set up), each `UserFont` (its code `user:<file name>`, its family's name read with Skia, whether
-  its file is there): `add` (a TTF or OTF that Skia loads, copied under a name of its own, and whether it has an alef),
-  `remove`, `familyFor` (a `FontFamily` from the file, kept), `fontOf` (a code's font, one whose file is gone included),
-  `writeTo` and `restoreFrom` (the backup archive's fonts/ entries).
+  where FileKit is not set up), each `UserFont` (its code `user:<file name>`, its family's name read with Skia, with
+  its file's name in parentheses when another font of the folder has the same, whether its file is there, and
+  `shortName`, the name the lists of fonts give it, its file's alone then, as they are too narrow for both): `add` (a
+  TTF or OTF that Skia loads, copied under a name of its own, named as the folder's list names it, and whether it has
+  an alef), `remove`, `familyFor` (a `FontFamily` from the file, kept), `fontOf` (a code's font, one whose file is
+  gone included), `writeTo` and `restoreFrom` (the backup archive's fonts/ entries).
 - **Reached from:** `FontCatalog.kt`, `FontsSettingsScreen.kt`, `UserFontsCard.kt`, `UserDataBackup.kt`,
   `PendingUserDataRestore.kt`.
 - **Follows:** Zayit's `FontCatalog` (codes in the settings, a family for each); Skia's `FontMgr` as Compose loads fonts.
-- **Tests:** `UserFontsTest`; a font added from a file, chosen for the book's text and seen there, tried in the app.
+- **Tests:** `UserFontsTest`; a font added from a file, chosen for the book's text and seen there, tried in the app;
+  two files of Noto Sans Hebrew, their names in the card and the lists (2026-11-27).
 - **Notes:** a font loaded from a file in the Windows build (a native image) is for the testers' build.
 
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/settings/fonts/UserFontsCard.kt`
@@ -9233,13 +9658,27 @@ with a warning. Hooks: `FontCatalog.kt`, `FontsSettingsScreen.kt`, `UserDataBack
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/core/presentation/typography/UserFontsTest.kt`
 
 - **Feature:** User fonts.
-- **Size:** 76 lines.
-- **What:** a font file added under a name of its own (twice, two files), listed and offered by its code; one without
-  Hebrew letters said to be so, a file that is not a font refused; a font taken out, or gone, listed as missing and shown
-  in the default font; the fonts written into a backup archive and read back from it.
+- **Size:** 92 lines.
+- **What:** a font file added under a name of its own (twice, two files), listed and offered by its code; two fonts
+  of one family's name told apart by their files' names (by those names alone in the lists), the font added named as
+  the list names it; one without Hebrew letters said to be so, a file that is not a font refused; a font taken out, or
+  gone, listed as missing and shown in the default font; the fonts written into a backup archive and read back from
+  it.
 - **Reached from:** the JVM tests.
 - **Follows:** Kotlin Test, on temporary folders and the app's own font files.
 - **Tests:** it is one (unit).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/settings/ui/FontSettingCardUiTest.kt`
+
+- **Feature:** User fonts.
+- **Size:** 51 lines.
+- **What:** Zayit's `FontSettingCard` with a catalog font and two fonts of the user's of one name: its list opened (a
+  click on the font shown) and the second of the two chosen, which must give its own code. On the card without its
+  `itemKeys` it fails as the app crashed (`Key "David" was already used`).
+- **Reached from:** the JVM tests.
+- **Follows:** Pardes's settings cards' UI tests (`DafLayoutsCardUiTest`: `runDesktopComposeUiTest`, `IntUiTheme`,
+  right to left).
+- **Tests:** it is one (Compose UI).
 
 ### Typing over a side pane
 
@@ -9300,28 +9739,36 @@ is read once for a while. Hooks: `main.kt`, `AppSettings.kt`, `SettingsSidebar.k
 #### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/settings/downloads/StartOffers.kt`
 
 - **Feature:** Start offers.
-- **Size:** 138 lines.
+- **Size:** 186 lines.
 - **What:** `StartOffers.openAtStart`: what the start has to offer (`Found`: the semantic files missing, the pack in use
   and the newest released, the newest release of layouts when it has a newer version of a tractate the folder has, read
   with `DafDownloads`), the pages it opens (`pagesFor`: the data page for missing files or a newer pack not offered yet,
   the daf page for a newer release of layouts not offered yet), then, once the session is restored, a window is focused
   and an update dialog is closed, the versions offered kept, the semantic card's focus set (`SemanticPackPrompt`), the
   pages marked (`marked`, taken by each card as it is shown, `take`) and the settings opened on the first. The releases
-  are read only while the app checks for updates by itself, and for 20 seconds at most.
+  are read only while the app checks for updates by itself, and for 20 seconds at most. Since 2026-11-27, Sefaria's
+  data too, on the data page with a card of its own (`SefariaPackPrompt`): while the folder has none and a pack is out
+  to download (from the same release list, or the site's copy of the pack's, `SefariaPack.releases`, so only while
+  the app checks for updates), at every start until the user
+  unticks it (`SefariaPackSettings.prompt`), and a newer pack than the folder's once (`SefariaPackSettings.offered`);
+  each card of the page comes into view only when it has something new (`newerPack`, `newerSefaria`).
 - **Reached from:** `main.kt` (in place of `SemanticPackPrompt.openAtStart`), `SettingsSidebar.kt` (`marked`),
-  `DafLayoutsCard.kt` and `SemanticPackPrompt.kt` (`take`).
+  `DafLayoutsCard.kt`, `SemanticPackPrompt.kt` and `SefariaPack.kt` (`take`).
 - **Follows:** `SemanticPackPrompt`'s start, which it takes over.
 - **Tests:** `StartOffersTest`; the newer pack's offer was tried in the app on the whole library (the settings opened on
-  the semantic card, framed, and the version offered kept).
+  the semantic card, framed, and the version offered kept), and Sefaria's missing data (the settings opened on its card,
+  framed, 2026-11-27, before the offer waited for a pack to be out; none is out yet).
 - **Notes:** a release of layouts gives its tractates versions since daf-3; daf-2 has none, so it offers nothing.
 
 #### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/settings/downloads/StartOffersTest.kt`
 
 - **Feature:** Start offers.
-- **Size:** 67 lines.
+- **Size:** 78 lines.
 - **What:** missing files open the semantic search's page at every start; a newer pack than the one in use is offered
   once (not the one in use, not over a pack with no number); a newer release of layouts once, after the semantic page; a
-  page's mark taken once; a release list read lately is not read again, one read ten minutes ago or that failed is.
+  page's mark taken once; a release list read lately is not read again, one read ten minutes ago or that failed is;
+  Sefaria's data opens the data page while it is missing, a newer pack once, and nothing once the user unticked its
+  offer.
 - **Reached from:** the JVM tests.
 - **Follows:** Kotlin Test.
 - **Tests:** it is one (unit).
@@ -10081,9 +10528,409 @@ and `PopupKeys.kt`.
 - **Follows:** `RevealItemUiTest`.
 - **Tests:** it is one (Compose UI).
 
+### Sefaria's content: the topics, the sages, the passages and Krupnik's dictionary
+
+Sefaria's topics, the sages it finds in the Mishnah and the Talmud, its passages and Krupnik's dictionary of the
+Talmud, from its dump of 2026-11-25, as the user chose on 2026-11-26 ("תממש את כל ההצעות"): the topics of the line in a
+pane beside the text, a topic's page and the topics browsed, the sages' names as links to their page and its places, a
+topic's card in a search, the sugya marked or copied from the reader's menu, and Krupnik in the dictionary. Credited to
+Sefaria while Pardes asks it (`sefaria-data/NOTICE.txt`). Since 2026-11-27 the data is not in the app: it is a pack
+of its own, an SQLite file read by line, which the app downloads beside the library, offers at start while it is missing
+and offers again once a newer one is out (`pack/`, `sefaria-release.yml`, the user's word: "עשה זאת ויציע אוטומטית ויזהה עדכונים לאותו קובץ"). Hooks:
+`ReaderPanes.kt`, `VerticalBars.kt`, `BookContentEvent.kt`, `BookContentViewModel.kt`, `BookContentScreen.kt`,
+`SearchResultScreen.kt`, `RefLinkUriHandler.kt`, `DictionaryWidget.kt`, `DataSettingsScreen.kt`, `main.kt`, `AppGraph.kt`,
+`strings.xml`; `TextLinks.kt`, `VerseQuotes.kt`, `StartOffers.kt` and `LibraryLocation.kt`, Pardes's own.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaData.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 448 lines.
+- **What:** `SefariaData`, the data in use: its file in the library's folder (`fileIn`, `pardes-sefaria/sefaria.db`, found by
+  the settings main.kt gives, `appSettings`; a test gives its own, `locate`), opened read-only on first use (`current`,
+  off the UI thread; `ifOpen` for a menu, which must not wait) and kept until it is replaced or taken out (`close`),
+  and `revision`, which `changed` bumps then, so that the screens that show the data read it again (`Opened`: its
+  topics and persons read once, its passages by line, its pack's number). The classes that hold its parts, each
+  reading its small tables whole and a line's rows by its heRef (`SefariaDb`):
+  - `SefariaTopics` (`Topic`, `TopicRelation`, `TopicNeighbours`): the topics, the roots of their tree and their
+    relations held, with each topic's count of sources (`sourceCount`); read from the file, the lines a topic is about
+    (`sourcesOf`, in Sefaria's order) and the topics of a line (`of`, the most sourced first); the children in the tree,
+    the neighbours on a page (shown under, broader, narrower, contains and around, dependents, related), a topic named
+    whole for the search's card (`named`: by `searchKey`, then in another spelling, with or without the article, its
+    words in any order, never a typo), the index by first letter, and the search (`search`), as the bar finds authors by
+    name (`BookTitleIndex.searchAuthors` over the topics with sources: another spelling, a typo, another order, the
+    article, a leading רבי or הרב), the name typed whole first, then the most sourced;
+  - `SefariaSages` (`Sage`, `AmbiguousSage`, `Mention`, `SageRelation`): the persons the library's lines mention, the
+    names Sefaria could not tell apart and their relations held, with each person's count of lines (`placeCount`); read
+    from the file, the mentions of a line (`at`) and a person's lines (`placesOf`, a line once); a person named for the
+    search's area (`named`, by the topics' rules: by `searchKey`, then in another spelling, with or without the article,
+    its words in any order, never a typo; the most mentioned first), its students, teachers, family and groups, and the
+    search, by the same rules as the topics' search, the most mentioned first;
+  - `SefariaSugyot` (`Sugya`): the passage of a line, read from the file, a sugya over the Mishnah it shares lines with;
+  - `KrupnikDictionary`: Krupnik's headwords, each other headword of an entry with its text (`entries`, none without
+    the data).
+  Until 2026-11-27 the data was gzipped TSV resources in the app, parsed into maps on first use: some 92 MB of the heap
+  once read (170,819 lines with topics, 226,297 mentions), 11 MB now.
+- **Reached from:** `SefariaLines`, the reader's pane, the two tools, the search's area, `SageLinks`, `SugyaMenu`,
+  `DictionaryWidget.kt`, `SefariaPack.kt` (the file's place, closed and read again around a download), `main.kt`
+  (`appSettings`).
+- **Follows:** Pardes's `BookTitleIndex` (the bar's search of books and authors by name), whose author search it
+  uses for the topics and the persons; Pardes's `LibraryLinks` (the library read through JDBC, read-only).
+- **Tests:** `SefariaDataTest`, `SefariaPackTest`.
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaDb.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 124 lines.
+- **What:** `SefariaDb`, Sefaria's data file opened read-only (SQLite's `open_mode` 1, as the library's lines are
+  read): its tables (`SCHEMA`: `meta`, a `line` by its heRef once, the topics, the tree's roots, their relations, a
+  topic's lines (`topic_line`, a source of its own or a line of a source's range, in Sefaria's order, indexed by line and
+  by topic), the persons with their counts, the ambiguous names, their relations, the mentions (indexed by line and by
+  person), the passages and each line's (`sugya_line`), Krupnik's entries), its format (`FORMAT` 1, `META_FORMAT`: a
+  file of another format is not opened) and its pack's number (`pack`, `META_PACK`); `rows`, a query at a time, its
+  statement prepared once; once closed, or when the file can't be read, a query gives no rows, so that a screen still
+  showing the data while its file is replaced or taken out shows none rather than failing.
+- **Reached from:** `SefariaData.kt` (the parts' queries), `SefariaPack.kt` (a file checked before it is put in place,
+  the folder's pack read).
+- **Follows:** Pardes's `LibraryLinks` and `SefariaLines` (a read-only JDBC connection opened by a property, not a URI).
+- **Tests:** `SefariaDataTest`, `SefariaPackTest`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaLines.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 102 lines.
+- **What:** `SefariaLines` (Metro-injected), the library's lines by the heRefs Sefaria's data names (`linesOf`, 500 at a
+  time, on a read-only connection of its own) and a passage's lines in order (`range`, for the copy), each as a
+  `SefariaLine` with its book's title.
+- **Reached from:** `AppGraph.sefariaLines`: the pane, the tools, the search's card, `SugyaMenu`.
+- **Follows:** Pardes's `LibraryLinks` (a read-only JDBC connection to the library, opened by a property, not a URI).
+- **Tests:** none of its own; the queries tried in the app (989 sources of תפילה in 0.02 s on a warm cache).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaParts.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 261 lines.
+- **What:** what the Sefaria screens share: `LocalSefariaWindow` (whether a tool is drawn in its own window),
+  `SefariaChip` (a pill with a count, lit when picked), `ChipFlow` and `ChipSection`, `SourceRow` (a line of the library
+  with its place, a few words around a name marked bold), `BackTitle`, `SefariaHint`, `generationLabel` (Sefaria's code,
+  T3 or A5, as "התנאים, דור 3"), and `plainText` and `snippet`; and `rememberSefaria` (`SefariaRead`), the part of
+  Sefaria's data a screen shows, read off the UI thread and read again when the data is put in place or taken out
+  (`SefariaData.revision`), its value null without the data (since 2026-11-27, the data a pack of its own).
+- **Reached from:** The reader's pane and the two tools (`rememberSefaria` too).
+- **Follows:** Zayit's widgets' parts (`HoverBox`, `rememberAccentColor`, `WidgetTitle`), which it uses.
+- **Tests:** none of its own; the screens tried in the app.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaWindows.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 62 lines.
+- **What:** `SefariaSettings` (`topicsPane`: the reader's pane of the line's topics, one setting for every tab; the
+  search's topic card had one until the area's pane, 2026-11-27, whose setting is `SearchPanelsSettings.area`) and
+  `SefariaWindows` (Metro-injected, one in the app): the topic or sage asked for and `openTopic`/`openSage`, which open
+  the tools' windows on it, a topic on its sources in one book when one is given (`topicBook`, the search's area); `SAGE_LINK` and `sageOf(uri)`, the sages' links in the texts.
+- **Reached from:** `AppGraph.sefariaWindows`; `RefLinkUriHandler.kt`, the reader's pane, the search's card.
+- **Follows:** Zayit's `ToolWindows`, which it drives, and `SettingsGroup`, as `FindResultsSettings`.
+- **Tests:** `SearchPanelsSettingsUiTest` (a topic around the one named, opened); a sage's link, "לדף הנושא" and a
+  book of the area's topic tried in the app.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SugyaMenu.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 81 lines.
+- **What:** `SugyaMenu`, the reader's menu items of the passage a line is in (`SefariaSugyot`): the sugya (or the
+  Mishnah, or the story of the Tanakh) marked in the text as a reading's range is (`OpenBookAtLine` with its last line),
+  or its lines copied as plain text; `rememberSugyaMenu(onEvent)`, which opens the data's file off the UI thread as soon
+  as the reader shows, so that the menu, which must not wait, finds it open (`SefariaData.ifOpen`) and reads the
+  line's passage, one indexed query; no items without the data.
+- **Reached from:** `BookContentScreen.kt` (`BookTextMenus`).
+- **Follows:** Zayit's context-menu items (`ContextMenuItemOption`) and its marked reading range (`MarkedEnd`).
+- **Tests:** `SefariaDataTest` (the passages); the Mishnah marked in the app.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/sages/SagesTool.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 299 lines.
+- **What:** `SagesTool`, a Home card and a tool window as the dictionary's ("חכמים", "person.2"; 6×5 cells, 4×4
+  to 10×10; the loading card's spinner and tag until the persons are read): the persons the library's lines
+  mention, the most mentioned first, searched by name; a person's page (its generation, description and Wikipedia page,
+  its teachers, students, family and groups, and its places, a tractate's at a time once picked, up to 400, its name
+  marked in each, as its line writes it); for a name Sefaria could not tell apart, the persons it may be. The persons
+  are read through `rememberSefaria`, a person's lines and each line's mention from the file off the UI thread, the
+  counts from the data held (`placeCount`); without the data, `SefariaPackHint` in place of the card.
+- **Reached from:** the widget processor (a `HomeWidget` object with a `toolWindowSize`: the Home's gallery and the
+  Tools menu); `SefariaWindows.openSage`.
+- **Follows:** Zayit's tool widgets (`DictionaryWidget`'s own window, `LocalDictionaryWindow`).
+- **Tests:** `WidgetSizesScreenshotTest` (its sizes, on the repository's data); the index and רבי אליעזר's page tried in
+  the app.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/topics/TopicsTool.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 414 lines.
+- **What:** `TopicsTool`, a Home card and a tool window as the dictionary's ("נושאים", "tag"; 6×5 cells, 4×4 to
+  10×6: taller, the tree's fourteen roots leave the card's foot empty; the loading card's spinner and tag until the
+  topics are read): the topics searched by name, browsed in
+  Sefaria's tree (its roots but the authors, branches opened in place) or by first letter; a topic's page (its
+  description, its sources by book, three a book and "עוד", its neighbours, the credit), each from its top, or, asked
+  for from the search's area, on one book's sources, all of them (`SefariaWindows.topicBook`). The topics are read
+  through `rememberSefaria`, a topic's sources from the file off the UI thread, then their lines in the library, the
+  page saying it is loading until both are read; without the data, `SefariaPackHint` in place of the card.
+- **Reached from:** the widget processor (a `HomeWidget` object with a `toolWindowSize`: the Home's gallery and the
+  Tools menu); `SefariaWindows.openTopic`.
+- **Follows:** Zayit's tool widgets, as `SagesTool`.
+- **Tests:** `WidgetSizesScreenshotTest` (its sizes, on the repository's data); the tree, the index and תפילה's page
+  tried in the app, and חנוכה's on ספר מקבים א from the search's area (2026-11-27).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/topics/LineTopicsPane.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 148 lines.
+- **What:** `LineTopicsPane`, the reader's pane of the topics the primary line is about: pills with their counts, the
+  one picked read below (its description, two of its sources) with the way to its page; a hint for no line or a line
+  of no topic. The topics are read through `rememberSefaria`, the line's and a topic's sources from the file off the UI
+  thread; without the data, `SefariaPackHint` first, whatever the line (since 2026-11-27).
+- **Reached from:** `ReaderPanes.kt` (`ReaderPane.Topics`).
+- **Follows:** Zayit's side panes (`PaneHeader`, the references pane's place).
+- **Tests:** none of its own; tried in the app (Berakhot 2a: 5 and 7 topics; Shabbat 2a from the pack, and its hint once
+  the pack was removed, 2026-11-27).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/topics/SearchTopicCard.kt`
+
+- **Feature:** Sefaria's content, The search's area.
+- **Size:** 131 lines.
+- **What:** `TopicDetails`, the topic a search's query names as the area beside its results shows it: its description,
+  its count of sources and the books most of them are in (its sources read from the file off the UI thread, then
+  their books in the library; `TopicBooks`), each a link (Zayit's `ResultLink`) to the topic's page on its sources, and
+  "עוד N" to the page, the topics around it, each a link to its own page (the
+  user's word of 2026-11-27, "מה קורה בלחיצה על אלו ?": they were text, though gold), "לדף הנושא"
+  (Jewel's `DefaultButton`, in the accent's gold, as Zayit's panel has "לדף המחבר" and the sage's card "לדף החכם",
+  since the user's word of 2026-11-27: "תואם לשפת העיצוב של זית? לא צריך צבע זהב?") and the credit. The card of its own it was until 2026-11-27 is the area's, and its button in the search's end bar the
+  area's pane's (`SearchAreaPaneButton`).
+- **Reached from:** `SearchArea.kt`.
+- **Follows:** Zayit's `EntityPanel` (the panel of a book or an author the query names), whose look it takes, and its
+  `BookDetails` (a book's parts as links in a `FlowRow`, 14 dp apart).
+- **Tests:** `SearchPanelsSettingsUiTest` (the topic the query names, in a column and beside the sources; a topic around
+  it opened); tried in the app (קריאת שמע, רבא, ברכת כהנים, חנוכה: ספר מקבים א and חנוכת המשכן opened).
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/quotelinks/SageLinks.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 119 lines.
+- **What:** `SageLinks`, a `QuoteLinksFeature` over the Mishnah's, the Bavli's and the Yerushalmi's books
+  (`CatalogPresets` categories): where Sefaria found a person named in a line, the name as the line writes it becomes a
+  `seforim://sage/<id>` link (`withSageLinks`): the line's words compared letter by letter without nikud, the longer
+  names first, a name in short (ר"מ) one link with its gershayim, never inside the line's own links. The mentions are
+  read from the data's file with each page of lines, off the UI thread; none without it (`SefariaData.current()`).
+- **Reached from:** `TextLinks`, over the verses' and the notes' links.
+- **Follows:** Pardes's `VerseQuotes.kt` (`wordsOfLine`, `appendLinked`).
+- **Tests:** `SageLinksTest`.
+- **Notes:** of 50,595 distinct mentions in a sample of 20,000 lines, 85.5% are found word for word (a prefix letter is no
+  part of the name); the rest are names the library spells otherwise.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/pack/SefariaPack.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 285 lines.
+- **What:** Sefaria's data as a pack of its own, the user's word of 2026-11-27 ("עשה זאת ויציע אוטומטית ויזהה עדכונים לאותו קובץ"): `SefariaPack`, its
+  release (`sefaria-<n>` of Pardes's repository, `select`: the published one of the highest number with a manifest), its
+  files' names (`FILE_NAME`, the data's file gzipped; `MANIFEST_NAME`), its folder beside the library (`DIR_NAME`,
+  `pardes-sefaria`, which a library's full update leaves, and a move carries), the repository's releases (`releases`:
+  the API's list, shared with the semantic packs and the daf's layouts, or, when the API can't be read, the site's copy
+  of the pack's releases, `SITE_URL`, `sefaria.json`, since some filters block api.github.com) and the pack the folder
+  has (`installedIn`); `SefariaManifest` (its format, number, file, size and sha256, the data file's size and sha256, the
+  export's day); `SefariaPackSettings` (whether a start offers the pack while it is missing, `prompt`, on by default;
+  the newest pack a start offered, `offered`); `SefariaPackPrompt`, the card's focus when a start opens the settings on
+  it; `SefariaDownloads` (one for the app, `shared`): the folder's pack and the newest release with its manifest
+  (`refresh`, `recount`), the download (`download`, `cancel`: the file downloaded into `.pardes-sefaria-download`,
+  checked by its sha256, unzipped, checked by the data's sha256 and opened, the data in use closed, the file moved into
+  place, the screens told, the download's folder deleted whatever happens) and the removal (`remove`).
+- **Reached from:** `SefariaPackCard.kt`, `StartOffers.kt` (`select`, `installedIn`, the settings and the focus),
+  `SefariaData.kt` (`DIR_NAME`, `DB_NAME`).
+- **Follows:** Pardes's daf layouts' downloads (`DafDownloads`: a release's manifest and files, sha256, the newest
+  offered once) and the semantic packs' (`SemanticPackReleases`, whose release list it reads, `SemanticPackPrompt`).
+- **Tests:** `SefariaPackTest`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/pack/SefariaPackCard.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 193 lines.
+- **What:** `SefariaPackCard`, the card of Settings › ניהול נתונים after the semantic search's: what the data is, the
+  pack the folder has or that it has none, what is out (checking, nothing yet, the newest pack and its size, or that
+  the folder has it), the download's progress and why it stopped, the download or the update, its cancel, the removal,
+  and while the folder has none the box of the start's offer; framed and brought into view when a start opened the
+  settings on it. `SefariaPackHint`, where a feature of the data shows it is missing (the reader's pane, the two tools):
+  what it is and its download in place, with its progress.
+- **Reached from:** `DataSettingsScreen.kt`; `LineTopicsPane`, `TopicsTool`, `SagesTool`.
+- **Follows:** Pardes's `SemanticPackCard` and `DafLayoutsCard` (Jewel's `DefaultButton`, `OutlinedButton`,
+  `CheckboxRow`, `InlineErrorBanner`, the progress bar, the card's frame when it is marked).
+- **Tests:** `SefariaPackTest` (its downloads); tried in the app on the whole library (the settings opened on it at
+  start with no pack, framed, before the start's offer waited for a pack to be out; the pack installed by hand, then
+  removed from the card, and the reader's pane showing its hint, 2026-11-27).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaDataTest.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 241 lines.
+- **What:** the topics, the sages, the passages and Krupnik's rows built into the data's file (`SefariaPackBuilder`) from
+  small fixtures, and read as the app reads it (a line's topics and their order, the tree, the neighbours both ways, a
+  name as typed, the index and the search, in another spelling, with a typo and in another order; the topic the
+  search's card names, in another spelling or order and never by a typo; mentions, places, relations, an ambiguous
+  name, a person found in another spelling, with a typo or a leading רבי; the person the search's area names, whole, in
+  another spelling or order and never by a typo; a sugya over its Mishnah; other headwords), and the repository's data
+  built into the pack the app reads (its number, the topics and roots, a line's topics, a sage's mentions, the counts,
+  the passages, Krupnik's entries).
+- **Reached from:** the JVM tests.
+- **Follows:** Kotlin Test, names in backticks as Zayit's.
+- **Tests:** it is one (unit).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaPackBuilder.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 223 lines.
+- **What:** `SefariaPackBuilder`, the data's file (`SefariaDb.SCHEMA`) built from the rows `scripts/sefaria_content.py`
+  writes under `sefaria-data/` (`buildFrom`, `build`: a line written once, the topics' counts of sources and the
+  persons' of lines, a sugya over the Mishnah it shares lines with, each other headword of Krupnik's its row, batches,
+  then `VACUUM`): for the tests, and for the pack's release (`SefariaPackGen`); the app only reads the file. The
+  repository's data built once for the tests whose screens show it (`showRepositoryData`, `hideData`).
+- **Reached from:** the JVM tests (`SefariaDataTest`, `SefariaPackTest`, `SearchPanelsSettingsUiTest`,
+  `WidgetSizesScreenshotTest`), `SefariaPackGen`.
+- **Follows:** `scripts/sefaria_content.py`'s rows, which it reads as the app's parsing of them did until 2026-11-27.
+- **Tests:** the tests that read it.
+- **Notes:** a test source, so that the app carries no writer of the file; the release builds the file with it, in a
+  test run (`sefaria-release.yml`).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/SefariaPackGen.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 55 lines.
+- **What:** the pack's release files, built from `sefaria-data/` when `SEFARIA_PACK_OUT` names where they go: the data's
+  file gzipped at its tightest (`Deflater.BEST_COMPRESSION`, 16.9 MB of 54 MB) and its manifest, of the pack
+  `SEFARIA_PACK_NUMBER`, on Sefaria's export of `SEFARIA_PACK_DUMP`; nothing otherwise.
+- **Reached from:** `.github/workflows/sefaria-release.yml` (`--tests "*SefariaPackGen*"`).
+- **Follows:** Pardes's test-as-generator tests (`CommentAnchorTargetsGen`).
+- **Tests:** it is one (a generator, which passes doing nothing without its variable).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/sefaria/pack/SefariaPackTest.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 198 lines.
+- **What:** the newest published pack with a manifest chosen (not a prerelease, not one without a manifest, not another
+  release's tag), a manifest of another format refused; the packs read from the site's copy when the API can't be; a pack downloaded from memory, put beside the library, read,
+  the screens told (`revision`), its download's folder gone, then replaced by a newer one though the old one is open,
+  and taken out; Krupnik's dictionary read again once the pack is put in place or taken out (`readDictionaries`, on
+  the test graph); a file that is not the manifest's not put in place, the folder left as it was.
+- **Reached from:** the JVM tests.
+- **Follows:** Kotlin Test, names in backticks as Zayit's; `TestScope` with its dispatcher for the downloads' work.
+- **Tests:** it is one (unit).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/quotelinks/SageLinksTest.kt`
+
+- **Feature:** Sefaria's content.
+- **Size:** 65 lines.
+- **What:** a name made a link; found whatever its nikud or geresh; the longer name, not one inside it; a word of the
+  line's own link left; a name in short one link, a prefixed word left; the same line when no name is found.
+- **Reached from:** the JVM tests.
+- **Follows:** `VerseQuotesTest` beside it.
+- **Tests:** it is one (unit).
+
+### The search's area in a pane, shown or hidden from the search's bar
+
+The area beside a search's results (the search's area, above) in a pane of the reader's dock, which the reader moves to
+any side, sizes and pulls out into a window of its own, shown or hidden from one button in the search's end bar, as the
+reader's panes are from theirs: the user's words on the testers' builds of Sefaria's content (2026-11-26), "צריך
+אפשרות להסתיר את הדברים הללו בתוצאות חיפוש כמו בשאר המקומות", then "עדיף פשוט שיהיה את המתג בסרגל השמאלי", and on
+build 87 (2026-11-27) "שיוכלו לשלוט בגובה ומיקום חלונית הנושאים", in Zayit's design language: two buttons, one for the book or author panel and one for
+Sefaria's topic, until then. The pane itself is the area's section's (`SearchAreaPane.kt`). Hooks: `ReaderPanes.kt`,
+`VerticalBars.kt`, `BookContentEvent.kt`, `BookContentViewModel.kt`, `AppGraph.kt`, `strings.xml`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/search/SearchPanelsSettings.kt`
+
+- **Feature:** The search's area pane.
+- **Size:** 40 lines.
+- **What:** `SearchPanelsSettings` (`area`: the pane of the area beside a search's results, on until turned off, one
+  setting for every search tab) and `SearchAreaPaneButton`, its button in the search's end bar ("על החיפוש", Zayit's
+  `Contextual_token` icon, the topics' pane's), lit while the pane is asked for. Until 2026-11-27 it held `entity` and
+  the button of the book or author panel, beside `SefariaSettings.searchTopicCard` and its button; one pane has one.
+- **Reached from:** `SearchAreaPane.kt` (the pane's demand), `BookContentViewModel.kt` (`ToggleSearchArea`, the pane's
+  own hide), `VerticalBars.kt` (the button).
+- **Follows:** Zayit's end bar buttons (`SelectableIconButtonWithToolip`, as "פרטי הספר" over the book details' setting).
+- **Tests:** `SearchPanelsSettingsUiTest`.
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/search/SearchPanelsSettingsUiTest.kt`
+
+- **Feature:** The search's area pane, The search's area.
+- **Size:** 148 lines.
+- **What:** the area shows the topic its query names; a source of the results shown alone in the area, with its text,
+  a click on its place or its text showing it, and no count of its books; a wide pane, as docked under the results, shows what
+  the query names beside the sources, the sources on its far side; a topic around the one named a link to its page;
+  the bar's button turning the pane's setting off and
+  on. Sefaria's data is the repository's, built into the file the app reads (`SefariaPackBuilder`).
+- **Reached from:** the JVM tests.
+- **Follows:** `DictionaryWindowUiTest` (the real graph in a desktop Compose UI test), names in backticks as Zayit's.
+- **Tests:** it is one (UI).
+- **Notes:** it writes the real graph's setting, the machine's own: the pane asked for in each test, and the value it
+  had put back after it.
+
+### A selection dragged past a row's end (a fix of Compose's code)
+
+The user's report of 2026-11-26: the app closed with "Start(3638) or End(3594) is out of range [0..3638), or start >
+end!" while text was being selected in the reader, and again in a text of 17,300 characters. A selection whose two
+ends are in one text, in a layout that holds another text laid over that one (the find bar's texts, its field's
+placeholder and its counter, over the book's first lines while it is open), is crossed by the layout's slots and not
+by its offsets: a drag past the end of a right-to-left row, into the margin, gives a crossed selection whose start
+comes before its end, which Compose keeps as it is for one text, and its `SelectionController.draw` asks for a
+reversed path. It now draws the range between the two offsets, the text the selection copies, by a patch of
+Compose's jar as Zayit patches it for two other selection bugs. Tried in the app on Berakhot, zoomed in: with the find
+bar open, a drag from a paragraph's last row, under the bar, past the row's end closed the app ("Start(280) or
+End(258) is out of range [0..280)"); with the bar closed, or with the patch, the row's end is selected, and Ctrl+C
+copies the same words. The hook in Zayit's files is in `ComposePatches.kt`.
+
+#### `buildSrc/src/main/kotlin/io/github/kdroidfilter/buildsrc/SelectionDrawPatch.kt`
+
+- **Feature:** A selection dragged past a row's end (a fix of Compose's code, for both brands).
+- **Size:** 95 lines.
+- **What:** `SelectionDrawPatch.patchSelectionController(bytes)`: in `SelectionController.draw()`, the call
+  `params.getPathForRange(start, end)` goes to `zayit$pathForRange(params, start, end)`, a private static method the
+  patch writes into the class, which calls `params.getPathForRange(min(start, end), max(start, end))`; the build fails
+  unless it finds that call exactly once (Compose changed: drop the patch, or update it). `SELECTION_CONTROLLER`, the
+  class's path in the jar.
+- **Reached from:** `ComposePatches.kt` (the foundation jar's patches, on every runtime classpath).
+- **Follows:** Zayit's `PlacedSubtreePatch` (a call replaced by a static helper written into the class, the build
+  failing when the call is gone) and `SelectionPinPatch` (the foundation jar's other patch).
+- **Tests:** `CrossedSelectionUiTest`, `ShiftClickSelectionUiTest` and `UnplacedSelectionUiTest` (the jar's other
+  patches still apply); tried in the app (the feature's text above).
+
+#### `SeforimApp/src/jvmTest/kotlin/io/github/kdroidfilter/seforimapp/features/bookcontent/CrossedSelectionUiTest.kt`
+
+- **Feature:** A selection dragged past a row's end.
+- **Size:** 64 lines.
+- **What:** a right-to-left paragraph with a margin at its end and a short text laid over its first row, in a
+  `SelectionContainer`: a mouse drag from the middle of its third row, below that text, past the row's end into the
+  margin, is drawn, and the row's end is selected. On Compose's code as released it fails with the user's exception
+  ("Start(493) or End(409) is out of range [0..1139), or start > end!").
+- **Reached from:** the JVM tests.
+- **Follows:** Zayit's `UnplacedSelectionUiTest` and `ShiftClickSelectionUiTest` (a Compose UI test of a patch of
+  Compose's selection, its KDoc naming the patch).
+- **Tests:** it is one (Compose UI).
+
+### The Home's "arrange" for more widgets than its search holds
+
+The Home's "arrange" searches every subset of the widgets placed, so each widget more doubles its memory: the gallery's
+20 were its most, all placed, and Sefaria's two widgets made it run out of memory. Past that many, the widgets are
+dealt into groups the search holds. Hook: `ArrangeLayout.kt`.
+
+#### `SeforimApp/src/jvmMain/kotlin/io/github/kdroidfilter/seforimapp/features/home/widgets/ArrangeInGroups.kt`
+
+- **Feature:** The Home's "arrange" for more widgets.
+- **Size:** 35 lines.
+- **What:** `MAX_ARRANGED_AT_ONCE` (20, the gallery's widgets before Sefaria's two) and `arrangedInGroups`: the
+  widgets dealt in reading order, or shuffled for "arrange again", into the fewest groups of at most that many, as
+  even as can be, each arranged by `arranged` and put under the one before it, the widgets given back in their order.
+- **Reached from:** `ArrangeLayout.kt` (`arranged`, past `MAX_ARRANGED_AT_ONCE` widgets).
+- **Follows:** Zayit's `arranged` and `rearranged` (`ArrangeLayout.kt`), which it calls and whose result it keeps.
+- **Tests:** `HomeWidgetsLayoutTest` (the gallery's 22 widgets, in two groups of 11, without a hole).
+
 ## 3. Pardes's own trees
 
-Every other file Pardes adds (803 files): Pardes for Android (`androidApp/`), branding, documents,
+Every other file Pardes adds (811 files): Pardes for Android (`androidApp/`), branding, documents,
 workflows, skills, the feedback service and the rest, a row each: what the file is, and where it comes from
 (Pardes's own, a port or a copy of a named Zayit or Pardes for desktop file, or a third party's). A note follows
 the description where something needs saying.
@@ -10141,7 +10988,7 @@ the description where something needs saying.
 | `.claude/skills/zayit-android/scripts/temple-picture.py` | zayit-android script that builds the Temple countdown widget's picture from a public-domain 1850 painting ("The Siege and Destruction of Jerusalem"): Android's still JPG, three desktop JPGs, and Android's animated WebP whose fires flicker. *Note:* Stale for desktop: it writes SeforimApp/.../drawable/temple_jerusalem_in_fire_{small,medium,large}.jpg, which Zayit deleted (0c8e6c3c) and nothing reads; desktop's files/temple_jerusalem_in_fire.webp is a hand copy of the Android WebP (docs/PARDES_PLAN.md › Phase 1). | Pardes's own; its picture replaced the Shutterstock one inherited from Zayit |
 | `.claude/skills/zayit-fidelity/SKILL.md` | Claude Code skill, mandatory for every change: Pardes stays as identical to Zayit as it can be. The smallest change (nothing, a branding value, a new file behind a one-line hook, then an edit), written as Elie Gambache writes Zayit, committed as he commits, every file that differs from Zayit described in docs/ZAYIT_CHANGE_MAP.md in the same commit with check_change_map.py passing, and main reached only through the Change map check (main's ruleset: a pull request, or a fast-forward to a checked commit); merging a Zayit release (its licence first); why GitHub does not show Pardes as a fork. It points to its lessons (references/lessons.md), to the Gradle wrapper of pardes-desktop-run and to scripts/mapedit.py. | Pardes's own |
 | `.claude/skills/zayit-fidelity/references/eli-style.md` | The zayit-fidelity skill's reference on writing as Zayit's author writes it: his guidelines (AGENTS.md, CONTRIBUTING.md, CLAUDE.md, .editorconfig, detekt.yml, SeforimLibrary/AGENTS.md, CI), what his code shows (structure, state and events, Metro, settings, errors, logging, Compose, comments, KDoc, tests), how he works (Conventional Commits with their counts, one topic a branch, docs and tests with the change), and Pardes in his style. | Pardes's own; measured on Zayit v0.6.12 and its history |
-| `.claude/skills/zayit-fidelity/references/lessons.md` | The zayit-fidelity skill's record of what went wrong and what was found while Pardes's desktop features were built on Zayit 0.6.12 (2026-11-05 to 2026-11-23): building and checking (what CI runs where, ktlint's and detekt's findings, detekt counted against main's, escapes turned into characters, a version Maven Central stopped serving), Compose and Jewel, the data and the settings, the change map's mechanics, an add-on of Pardes's own and a third party's engine as a module, reading Zayit's later code and telling a commit's licence, a testers' build and the public release with the Apple Silicon Mac's slow native image, and what the user asked to be done again. | Pardes's own |
+| `.claude/skills/zayit-fidelity/references/lessons.md` | The zayit-fidelity skill's record of what went wrong and what was found while Pardes's desktop features were built on Zayit 0.6.12 (2026-11-05 to 2026-11-26): building and checking (what CI runs where, ktlint's and detekt's findings, detekt counted against main's, escapes turned into characters, a version Maven Central stopped serving), Compose and Jewel, the data and the settings, the change map's mechanics, an add-on of Pardes's own and a third party's engine as a module, reading Zayit's later code and telling a commit's licence, a testers' build and the public release with the Apple Silicon Mac's slow native image, and what the user asked to be done again. | Pardes's own |
 | `.claude/skills/zayit-fidelity/scripts/check_change_map.py` | The change map's check: every file that differs from the map's Zayit base has its entry (a heading with Change, What, Why, Kind, Merge risk and Tests for a Zayit file changed; Feature, Size, What, Reached from, Follows and Tests for a file added in Zayit's modules; at least a row for the others), the line counts of detailed entries match the files, no entry is left for a file back to Zayit's, and the base is the last merged release. Compares the working tree (untracked files included), or HEAD with --committed (CI); --stats prints the counts. | Pardes's own |
 | `.claude/skills/zayit-fidelity/scripts/mapedit.py` | A small Python class for scripts that edit the change map by entry: a file's line counts or size set to what they are now, a text replaced inside one entry or one row, a block put before a heading, each asserting it found its text once; run alone it prints each section's count of entries. *Note:* Written after a global sed hit two entries at once. | Pardes's own |
 
@@ -10152,11 +10999,12 @@ the description where something needs saying.
 | `.github/scripts/daf_release.py` | Makes a daf-<n> release's files from pardes-rashi-ocr's layouts: each tractate's layout gzipped, pardes-daf.zip of them all to unpack beside the library, the manifest Pardes for desktop downloads them by (sha256 of each file and of its layout), and the release's tag, title and notes. Each tractate has a version of its own, written in its file's header and in the manifest: 1 at first, one more in a release where its layout is not the one of the release before (--previous, that release's manifest, whose contentSha256 is the layout's without its version), the same otherwise, so that a tractate that did not change is the same file byte for byte; the notes name the tractates that changed, and say where the lines' places were measured: on scans of a later edition that keeps the Vilna Shas's page line for line, from which only each line's break and place were taken. | Pardes's own |
 | `.github/scripts/test_daf_release.py` | The release script's tests, run by hand or by pytest and by daf-release.yml before it builds: a tractate's version goes up only in a release where its layout changed (the other's file the same bytes), the version at the head of the file, a layout that comes with a version of its own the same layout, and every tractate's first version after a release without versions or with none before. | Pardes's own |
 | `.github/workflows/android-release.yml` | Workflow, run by hand only (inputs prerelease and note), that builds Pardes for Android's release APK signed with Pardes's key from the repository's secrets, checks its certificate, the lucene-android API 26 gate and the release dex, and publishes `android-<versionName>-<run>` as the Latest release with the APK, the complete source with SeforimLibrary and the desktop-to-phone transfer scripts. *Note:* The notes come from androidApp/CHANGELOG.md's section for the version, and the run stops without one. Zayit's release and site workflows (deploy.yaml, pages.yaml) are removed here. | Pardes's own |
-| `.github/workflows/android-site.yml` | Workflow that deploys androidApp/site to GitHub Pages with the transfer scripts, both changelogs (changelog.md, changelog-desktop.md) and the releases.json, semantic.json, daf.json and downloads.json snapshots; runs on pushes to main that touch them, after every successful Android, Desktop, Semantic pack or Daf layouts release, and by hand. *Note:* The Android updater reads releases.json and changelog.md, Pardes for desktop semantic.json and daf.json (SemanticPackReleases, DafDownloads), so their shapes are a contract (its header). | Pardes's own; Zayit's pages.yaml, which deployed Zayit's website/, was removed |
+| `.github/workflows/android-site.yml` | Workflow that deploys androidApp/site to GitHub Pages with the transfer scripts, both changelogs (changelog.md, changelog-desktop.md) and the releases.json, semantic.json, daf.json, sefaria.json and downloads.json snapshots; runs on pushes to main that touch them, after every successful Android, Desktop, Semantic pack, Daf layouts or Sefaria data release, and by hand. *Note:* The Android updater reads releases.json and changelog.md, Pardes for desktop semantic.json, daf.json and sefaria.json (SemanticPackReleases, DafDownloads, SefariaPack), so their shapes are a contract (its header). | Pardes's own; Zayit's pages.yaml, which deployed Zayit's website/, was removed |
 | `.github/workflows/change-map.yml` | Workflow that runs check_change_map.py --committed on every push and pull request, with the whole history (the map's base must be there): a red run names the files to describe. Its job, Change map, is the check main's ruleset requires, by that name. | Pardes's own |
 | `.github/workflows/daf-release.yml` | Workflow that publishes the daf view's layouts as a release daf-<n> (daf_release.py, after its tests), from this repository's branch daf-layouts, where pardes-rashi-ocr pushes its layouts/*.json, with the manifest of the release before it downloaded for each tractate's version; the notes say what the words are (Wikisource's Gemara under CC BY-SA through Sefaria, the Vilna Rashi and Tosafot) and where the lines' places were measured (scans of a later edition that keeps the Vilna Shas's page), and the files go out under CC BY-SA. | Pardes's own |
 | `.github/workflows/desktop-release.yml` | Workflow, run by hand only, that builds Pardes for desktop through branding/ (Windows x64 GraalVM and arm64 JVM as NSIS, Linux x64 and arm64 as deb, rpm and pacman, macOS Apple Silicon and Intel as dmg and zip), writes Nucleus's latest*.yml update feeds and the complete source, and publishes `desktop-<x.y.z>-<run>` with --latest=false. *Note:* Version and notes from desktop/CHANGELOG.md's top section; GITHUB_REF=refs/tags/v<version> set in the Gradle shell for Versioning. No Zayit secrets, add-ons or Rust installer wrapper; optional Linux GPG and PARDES_FEEDBACK_URL secrets. A build gets 300 minutes, for the Apple Silicon Mac's native image: 2 h 54 for 1.0.9, and 3 h 06 to 3 h 25 in CI for main of 2026-11-18, past the 180 it had. 602 lines. *Note:* From 2026-11-23 to 2026-11-24 each build job took Google's mirror of Maven Central as a fallback, for the kosherkotlin 3.0.5 that Maven Central had stopped serving; it went with the move to 4.0.1, as a build must not fetch a version its author withdrew. | Pardes's own, built as Zayit's deploy.yaml (removed here) builds its platforms |
 | `.github/workflows/feedback-service.yml` | Workflow that tests the feedback service in Miniflare and, with its Cloudflare secrets, masks the account's name, e-mail and workers.dev subdomain, creates the D1 database the first time, applies the migrations, deploys the Worker and sets its admin token; runs by hand and on pushes to main that touch feedback-service/. *Note:* Without the secrets a push only tests. It deploys from main, the default branch (38ba9543), while CLAUDE.md keeps Zayit's line that PRs target master. | Pardes's own |
+| `.github/workflows/sefaria-release.yml` | Workflow, run by hand only (inputs number, dump and note), that builds Sefaria's data for Pardes for desktop from sefaria-data/ with the app's own builder (the test SefariaPackGen, so that the file is the one the app reads) and publishes `sefaria-<n>` (one more than the newest by default) with the data's file gzipped and its manifest, the notes saying what the data is and repeating sefaria-data/NOTICE.txt, --latest=false and then the Android release made the Latest again, as daf-release.yml does. *Note:* No private package's token, as every Pardes build; it refuses a number already released. The data waits for Sefaria's permission (docs/SEFARIA_LESSONS.md): a release publishes it. | Pardes's own |
 | `.github/workflows/semantic-notes.yml` | Workflow, run by hand with a pack's tag (default semantic-2-v3-20261012193827), that writes a released semantic pack's title and notes again from semantic-model/release_notes.py and the release's manifest, then makes the newest Android release the Latest again. | Pardes's own |
 | `.github/workflows/semantic-release.yml` | Workflow, run by hand with a Kaggle dataset name (default pardes-semantic-pack-2), that downloads a semantic pack file by file from a private Kaggle dataset, checks it against its manifest (sizes, sha256), zips pardes-model/ and pardes.vec.lucene/ for installing by hand, and publishes `semantic-<pack>-<library>` with --latest=false, making the Android release the Latest again. *Note:* Secret KAGGLE_API_TOKEN; it refuses a dataset name with an owner and masks the token's account in the log. It installs six beside kaggle, which imports it without asking for it. | Pardes's own |
 
@@ -10198,7 +11046,7 @@ the description where something needs saying.
 | `branding/pardes/assetsExtra/common/licenses/ONNX-Runtime-LICENSE.txt` | MIT licence of ONNX Runtime, which runs the semantic search's model (1.17.1 on desktop). Shipped as a plain file in the install folder's licenses/ (brand.gradle's brandAssets adds assetsExtra at package time) and listed in its README.md. | copied from ONNX Runtime (MIT); same text as androidApp/app/src/androidMain/assets/licenses/ONNX-Runtime-LICENSE.txt |
 | `branding/pardes/assetsExtra/common/licenses/ONNX-Runtime-ThirdPartyNotices.txt` | ONNX Runtime's third-party notices (6,508 lines). Shipped as a plain file in the install folder's licenses/ (brand.gradle's brandAssets adds assetsExtra at package time) and listed in its README.md. *Note:* Differs from androidApp's copy, which is ONNX Runtime 1.22.0's (a665f012). | copied from ONNX Runtime (MIT) |
 | `branding/pardes/assetsExtra/common/licenses/PDFium-LICENSES.txt` | PDFium's licence (BSD 3-Clause) and those of the components of others it is built with (Abseil, AGG 2.3, Brotli, Dragonbox, fast_float, FreeType, HarfBuzz, Highway, ICU, Little CMS, libjpeg-turbo, libyuv, LLVM libc, OpenJPEG, libpng, LibTIFF, simdutf, zlib) and of pdfium-binaries, word for word under a header each (1,739 lines), for the PDF reading experiment, whose Windows builds carry PDFium. Shipped as a plain file in the install folder's licenses/ and listed in its README.md. | the texts the PDFium binaries' build ships, as pypdfium2 5.15.2's wheel carries them (its dist-info licenses/BUILD_LICENSES; FreeType's converted from Latin-1) |
-| `branding/pardes/assetsExtra/common/licenses/README.md` | Hebrew index of the licences folder, shipped in the install folder: Pardes for desktop's own licence (AGPL v3 with §7b, based on Zayit and not on his behalf, its source) and every bundled library, the semantic model, icon set, font and data source with its copyright, licence and file here, the experimental smart siddur's engine and the two sources of its data (SeforimOpenSiddur, Amud, Hebcal Leyning), plus the five texts the build copies in (brandLicences). *Note:* Zayit's packages carry no third-party licence texts. A new desktop dependency, font, icon set or data file needs its entry and text here (branding/README.md). HaMichlol's line went with its definitions (2026-11-05). | Pardes's own |
+| `branding/pardes/assetsExtra/common/licenses/README.md` | Hebrew index of the licences folder, shipped in the install folder: Pardes for desktop's own licence (AGPL v3 with §7b, based on Zayit and not on his behalf, its source) and every bundled library, the semantic model, icon set, font and data source with its copyright, licence and file here, the experimental smart siddur's engine and the two sources of its data (SeforimOpenSiddur, Amud, Hebcal Leyning), Sefaria's topics, sages, passages and Krupnik's dictionary (no licence stated for the first three, credited while Pardes asks; Krupnik public domain; since 2026-11-27 not in the app but a pack it downloads beside the library, its terms in sefaria-data/NOTICE.txt), plus the five texts the build copies in (brandLicences). *Note:* Zayit's packages carry no third-party licence texts. A new desktop dependency, font, icon set or data file needs its entry and text here (branding/README.md). HaMichlol's line went with its definitions (2026-11-05). | Pardes's own |
 | `branding/pardes/assetsExtra/common/licenses/Radix-Icons-LICENSE.txt` | MIT licence of Radix Icons, drawn in the app's icons module. Shipped as a plain file in the install folder's licenses/ (brand.gradle's brandAssets adds assetsExtra at package time) and listed in its README.md. | copied from Radix Icons (MIT); same text as androidApp/app/src/androidMain/assets/licenses/Radix-Icons-LICENSE.txt |
 | `branding/pardes/assetsExtra/common/licenses/Robius-LICENSE-MIT.txt` | MIT licence of Project Robius's robius-share, derived source in Nucleus's share module. Shipped as a plain file in the install folder's licenses/ (brand.gradle's brandAssets adds assetsExtra at package time) and listed in its README.md. | copied from Project Robius (MIT); identical to the Nucleus tao jar's META-INF/licenses/LICENSE-MIT-robius.txt |
 | `branding/pardes/assetsExtra/common/licenses/SLF4J-LICENSE.txt` | MIT licence of SLF4J. Shipped as a plain file in the install folder's licenses/ (brand.gradle's brandAssets adds assetsExtra at package time) and listed in its README.md. | copied from SLF4J (MIT) |
@@ -10219,7 +11067,7 @@ the description where something needs saying.
 | `branding/pardes/composeResources/drawable/zayit_new_logo.png` | 1556x715 base layer of the Home logo (`LogoImage` in HomeView.kt): the word פרדס on one line, in gold. *Note:* Keeps Zayit's file name (the overlay replaces by path). | generated by .claude/skills/zayit-android/scripts/pardes-icon.py; replaces Zayit's drawable/zayit_new_logo.png (the lettering זית between olive branches) |
 | `branding/pardes/composeResources/drawable/zayit_new_logo_text.png` | 1556x715 white mask of the word פרדס, which `LogoImage` paints over the base layer in gold in light mode and in the accent colour in dark mode. *Note:* Keeps Zayit's file name (the overlay replaces by path). | generated by .claude/skills/zayit-android/scripts/pardes-icon.py; replaces Zayit's drawable/zayit_new_logo_text.png (the mask of זית) |
 | `branding/pardes/composeResources/drawable/zayit_transparent.png` | 645x746 picture of the onboarding's welcome (InitScreen): the Pardes icon, 560 px, centred on a transparent ground. *Note:* Keeps Zayit's file name (the overlay replaces by path). | generated by .claude/skills/zayit-android/scripts/pardes-icon.py; replaces Zayit's drawable/zayit_transparent.png (a gold olive branch) |
-| `branding/pardes/composeResources/files/ABOUT.md` | Pardes for desktop's About page (Settings › אודות, AboutSettingsScreen), in Hebrew: based on Zayit by Elie Gambache and not on his behalf, built from Zayit 0.6.12's open source, his copyright, AGPL v3, the §7b line, Pardes's source, Zayit's private modules left out, and thanks (Zayit and SeforimLibrary, Sefaria and Otzaria, Klei Kodesh's book search and dictionary data, the libraries, fonts, Emoji One, the licences folder, the temple picture's painting). *Note:* The §7b line ends with a space before U+2069, so the autolinker keeps the mark out of the link (branding/README.md › Texts); Klei Kodesh's line, whose address stood right before the mark and was no link, has it as a Markdown link, and no longer says how Klei Kodesh came by Torat Emet's dictionary (the user's request of 2026-11-10; the licences index still does). It does not credit Dicta's model, which CONDITIONS.md and the licences index do. | Pardes's own; replaces Zayit's SeforimApp/src/commonMain/composeResources/files/ABOUT.md (the author's first-person About) |
+| `branding/pardes/composeResources/files/ABOUT.md` | Pardes for desktop's About page (Settings › אודות, AboutSettingsScreen), in Hebrew: based on Zayit by Elie Gambache and not on his behalf, built from Zayit 0.6.12's open source, his copyright, AGPL v3, the §7b line, Pardes's source, Zayit's private modules left out, and thanks (Zayit and SeforimLibrary, Sefaria and Otzaria, Sefaria again for its topics, sages, passages and Krupnik's dictionary, Klei Kodesh's book search and dictionary data, the libraries, fonts, Emoji One, the licences folder, the temple picture's painting). *Note:* The §7b line ends with a space before U+2069, so the autolinker keeps the mark out of the link (branding/README.md › Texts); Klei Kodesh's line, whose address stood right before the mark and was no link, has it as a Markdown link, and no longer says how Klei Kodesh came by Torat Emet's dictionary (the user's request of 2026-11-10; the licences index still does). It does not credit Dicta's model, which CONDITIONS.md and the licences index do. | Pardes's own; replaces Zayit's SeforimApp/src/commonMain/composeResources/files/ABOUT.md (the author's first-person About) |
 | `branding/pardes/composeResources/files/CONDITIONS.md` | Pardes for desktop's terms (the onboarding's licence step and Settings › תנאים, through `ConditionsText`), in Hebrew: the books' sources and rights, Rashi Amiti left out, Culmus, Emoji One, the temple painting, the app's licence (based on Zayit and not on his behalf, his copyright, AGPL v3, §7b, built from 0.6.12), the private modules left out, Dicta's model (CC BY 4.0) and privacy: no error reports, and the feedback sent only with the user's consent (what, where to, the question asked at the first install with its boxes checked at first, the searches made in Zayit and in Otzaria on the same computer when the user leaves them checked, their files read only then and never changed; what the open site shows everyone: the figures and the daf marks, and the searches' words only when "פרסום במאגר הפתוח" stayed checked, else to the maintainer alone, never the sender's id; how to stop it and delete it, and that copies others downloaded stay). *Note:* Keeps Zayit's `<!-- if:self-update -->` and `<!-- if:update-helper -->` blocks. | Pardes's own; replaces Zayit's SeforimApp/src/commonMain/composeResources/files/CONDITIONS.md |
 | `branding/pardes/composeResources/values/strings.xml` | The ten strings Pardes for desktop changes, each put by BrandResources in place of Zayit's string of the same name: app_name (פרדס), the onboarding's title bar, welcome title and subtitle, extraction tip and finish message, the Settings › כללי header's created-by, licence and private-modules lines (the §7b line in LRI…PDI), and update_dialog_message. *Note:* Never Zayit's "נוצר על ידי אליהו גמבש" or "שנבנה באהבה…" (the zayit-android skill's authorship rules). | Pardes's own; overrides those names in Zayit's SeforimApp/src/commonMain/composeResources/values/strings.xml |
 | `branding/pardes/desktopAppIcons/LinuxIcon.png` | 1024x1024 Pardes icon of the Linux packages (deb, rpm, pacman), which brand.gradle sets as `linux.iconFile`. *Note:* Not an overlay: brand.gradle points Nucleus at it. The same bytes as the brand's AppIcon.png. | generated by .claude/skills/zayit-android/scripts/pardes-icon.py; used in place of Zayit's SeforimApp/desktopAppIcons/LinuxIcon.png (the olive branch icon) |
@@ -10245,7 +11093,7 @@ the description where something needs saying.
 
 | File | What it is | Where it comes from |
 |---|---|---|
-| `docs/COMMON_SOURCES_PLAN.md` | Hebrew build plan (2026-10-27) for the common sources line above the search results: up to three library lines that many of the first twenty results link to, the rule as measured, the link-table data read on a read-only connection, the code file by file, tests, the work order and open questions; not built yet. *Note:* Written in Hebrew (Zayit's developer docs are in English). Its code line numbers refer to a 2026-10-26 commit. | Pardes's own |
+| `docs/COMMON_SOURCES_PLAN.md` | Hebrew build plan (2026-10-27) for the common sources line above the search results: up to three library lines that many of the first twenty results link to, the rule as measured, the link-table data read on a read-only connection, the code file by file, tests, the work order and open questions; a first version built on the branch claude/eloquent-goldberg-x6t9wz (2026-11-26), its state at the top. *Note:* Written in Hebrew (Zayit's developer docs are in English). Its code line numbers refer to a 2026-10-26 commit. | Pardes's own |
 | `docs/BOOK_DAF_RULES.md` | The user's rules for setting a page of a text with its commentaries, in Hebrew (2026-11-23, "מסמך הוראות וכללים לעימוד מקראות גדולות"): the page's structure and its default measures, the ten rules that decide what a page takes, the typography, the algorithm, what went wrong in the first setting and the rule each fault gave, the checks before a page goes out, and what is still open. Written with a page of Bereshit 1 (Onkelos, Rashi, the Ramban) set in a browser; `BookDafBands.kt` follows it, and its comments name its rules by number. *Note:* Kept as the user gave it. Its sources of text (Sefaria through a browser) are that page's own: Pardes sets the library's texts. | The user's own |
 | `docs/DESKTOP_STAGE2.md` | Hebrew working document (2026-11-11) for the stage after the first 26 requests: the user's sixteen remaining requests in his numbers (an update of the daf layouts by lines, a daily-study widget of one's own, flexible docking, a daf-like view for other books, typing over the contents, fonts of one's own, PDF books, and 29 to 37: a screen that opens by itself when something can be downloaded, a settings page for feedback, the library's order and faint meaning hits, the dictionary item, the daf's review always in the menu with an icon and a third answer, a settings window of its own, a check of the pack's update and import, an index for a category's search), grouped by what relates to what, with what the code and two researches already say of each, a proposed order, and the decisions that wait for the user. *Note:* Not yet a plan with steps: `docs/DESKTOP_STAGE2_PLAN.md` is, and this document's header names the three statements of its own that the plan corrects. | Pardes's own |
 | `docs/DESKTOP_STAGE2_PLAN.md` | Hebrew plan (2026-11-11) for stage 2 of Pardes for desktop, the document that follows DESKTOP_STAGE2.md: what reading the code at main (`abcb687`) found (four places in a semantic pack's install that fit request 36, no screen for the library's update on desktop, the category field the words' index already carries and what was measured of it, Zayit's tool windows as the way to a settings window of its own, `ok: true` still read, the pipeline's fourth and fifth runs done), how each step is worked, four waves in order (34 with 33, 36, 31, 32 and 30; then 35, 29 and 24; then 25, the docking's three steps and 37; then 19, 28, 21, the layouts' update and the docking's step in Nucleus, each after a spike, mock-ups, a measurement or a design), every request's steps with its files and checks (for 36 also what its reproduction on the whole library found on 2026-11-12: packs 2 and 3 share a model id and differ by their lines; for 30 what was built of the page on 2026-11-12, before the user's word on it; for 31 what was measured, the rule first chosen (a fixed 10) and the one by each line's score that replaced it), the versions and testers' builds, the table of the user's decisions with the recommendation and his answer of 2026-11-12 for each (one button above the daf, only the closest meaning-only lines in the library's order, the feedback page first, once per version and no library update for now, the docking also in Nucleus for a pane at full height and the corner chosen by the drag, fonts in the backup, PDF reading first with the files' place a setting, a public release only at the stage's end; the daf's database still open, with its side benefits listed), and what is left out; and under request 21, that it was taken up again on 2026-11-23 as a trial, by the user's rules (docs/BOOK_DAF_RULES.md): what was built, how it is turned on, what was seen in the app, what of the rules is not done yet, and its testers' build, desktop-1.0.11-63, with the Maven Central fault its first run met. *Note:* Written in Hebrew. It says what is to be done; of what was done it keeps only its status line (the requests done, with their commits) and what a step found: the commits and the changelog say the rest. | Pardes's own |
@@ -10260,6 +11108,7 @@ the description where something needs saying.
 | `docs/SEARCH_PLAN.md` | English plan (2026-11-10) for the search after pull request #28: Pardes for desktop 1.0.9 from its Windows pre-release to the public release, per-word forms in the regular search (measure the spelling and ים↔ין forms in the measurement build, then the owner's decision on SeforimLibrary), the new eval-real grades into pardes-semantic, Android's lexicon and fusion behind desktop's, one re-embedding for short lines and the "(א)" numbers, and the open questions with what was measured and is not to do. | Pardes's own |
 | `docs/SEARCH_SYNTAX_REPORT.md` | English report (measured 2026-11-03) on how the search reads quotes, geresh and gershayim, maqaf and niqqud, prefixes and suffixes, word distance (near = 5, which only ranks) and order, with line counts on the October 2026 library, the recommendations not built, and Klei Kodesh's search syntax for comparison. *Note:* Finds that Hebrew-keyboard gershayim (רש״י) search as רשי, typographic quotes are ignored, and Zayit's strings.xml keeps unused search_level_1..5 strings. | Pardes's own |
 | `docs/SEARCH_WORLD_RESEARCH.md` | Hebrew research (2026-11-08) on how search systems outside Pardes handle each problem SEARCH_ORDER_ISSUES.md measures, with sources and what to try, cheapest first; it notes that the words' search adds each of a word's forms as a term of its own, twice, so scores add up across forms and favour long lines (Lucene's `SynonymQuery` is the known remedy). *Note:* Written in Hebrew. | Pardes's own |
+| `docs/SEFARIA_LESSONS.md` | Hebrew research report (2026-11-24), brought by the user, on what Pardes can learn and take from Sefaria: its data and code (a rank by links like its `pagesheetrank`, chronological order, topics, passages, the Linker and its Disambiguator, English as a pack, dictionaries), three deep dives (Patot and the ACL 2025 paper on segmenting ancient Hebrew, against the semantic search's short lines; `pagesheetrank.py` read in full, beside proposal 9 of SEARCH_WORLD_RESEARCH.md; Sefaria's dictionaries, topics, sage mentions and sugyot measured against the library: their sizes, Hebrew, licences and how much falls on the library's lines, with the rule that turns a Sefaria ref into the library's heRef), what Sefaria offers developers (an open API, MCP servers, `llms.txt`, a schema document), what Pardes seems to lack and what it already has, an optional AI assistant over the semantic search, ideas built from the library's own data (commentators by generation, a local source sheet, accessibility, a daily passage), a numbered list of 23 proposals with what each would touch, a work order of nine steps, and sources. *Note:* Written in Hebrew. Checked against the code on 2026-11-25 (Pardes at `f657229`, SeforimLibrary at its pin `4f07145` and the kdroidFilter/SefariaExport it reads; Sefaria-Project, patot and rabbinic_chunker at that day's master), which corrected it in place: the commentators pane is already grouped and in time order (by a year table in Zayit's code, not the database's years), issue 1's 35% was measured before its fix, a book keeps one merged text and not several versions, English is dropped in the export, Sefaria's `cat_bonus` and `length_penalty` are unused, and new packs would be built in Pardes's own pipeline, since SeforimLibrary stays Zayit's. Its content was measured the same day on Sefaria's public database dump and library 20261012193827: all 14,261 sugyot, Mishnah and story units fall on library lines, as do 88% of the 190,289 topic links and 99.99% of the 494,514 sage mentions; 1,499 of 7,889 books have no link and 339 of 1,080 authors a death year. Its order puts Krupnik's Talmud dictionary first (Hebrew, public domain), then the sugyot, then the topics; Sefaria states no terms for the topics or the sugyot. Since 2026-11-26 it says which proposals were built for a testers' build (17, 18 and 23, and Krupnik of 20: `features/sefaria/`), credited to Sefaria while Pardes asks it, and taken out before a public release if Sefaria refuses; since 2026-11-27, that the data is a pack of its own, `sefaria-<n>`, an SQLite file read by line, which the app offers at start while it is missing and once more when a newer one is out, as the daf's layouts. | Pardes's own |
 | `docs/SEMANTIC_PLAN.md` | Hebrew plan (2026-10-28) for shipping the semantic search's model and vector index as packs: how Zayit ships its library, what is ready, publishing packs as `semantic-*` releases from a Kaggle dataset, the code and the in-app install (both done), incremental index updates (open), the reranker of the first results that was tried and taken out on 2026-11-24, and open decisions. *Note:* Written in Hebrew. | Pardes's own |
 | `docs/ZAYIT_CHANGE_MAP.md` | This map (מפת השינויים): every file in which Pardes differs from the Zayit release it is based on, Zayit's files changed in full, the files added in Zayit's modules by feature, Pardes's own trees in rows, the departures from Zayit's style still to fix, Zayit after the base, and why GitHub does not show Pardes as a fork. | Pardes's own |
 | `docs/ZAYIT_LEXICAL_REPORT.md` | English report addressed to Zayit: lexical.db (release 20261012193827) has 4,711 bases with no forms, 2,479 of them spelled like another base's form, which `MagicDictionaryIndex.expansionFor` prefers, and the 32 forms kept are the first by id; the measured effect and a fix in the generator or at runtime. *Note:* Pardes applies the fix at runtime (PardesLexicon, docs/LEXICON.md) without changing SeforimLibrary. | Pardes's own |
@@ -10480,6 +11329,17 @@ one test added; `siddur-open/README.md`).
 | File | What it is | Where it comes from |
 |---|---|---|
 | `scripts/kleikodesh_dictionary.py` | Packs Klei Kodesh's dictionary data, from a clone of its KitveiHakodeshDictionary repository, into SeforimApp/src/jvmMain/resources/kleikodesh/dictionary.tsv.gz for the Home's dictionary card (Android copies it): the headword indexes of Metzudat Tzion, Malbim's Biur HaMilot, the Mikropedia Talmudit and Machberet Menachem, the synonyms and spellings, Torat Emet's Aramaic-Hebrew dictionary and Hebrew Wikipedia's acronyms; not HaMichlol's definitions (left out on 2026-11-05) nor Otzaria's lists or sources of unknown origin. *Note:* Zayit's scripts/ holds font and test-feed helpers only. Reads the clone as data, runs none of its scripts, and writes a deterministic gzip (mtime 0). | Pardes's own; the data is used with Klei Kodesh's permission, some of it CC BY-SA |
+| `scripts/sefaria_content.py` | Packs Sefaria's topics, the persons its texts mention, its passages and Krupnik's dictionary of the Talmud, from a mongodump of Sefaria's database (the topics, their links, the passages, the lexicon) and the library's seforim.db, into sefaria-data/*.tsv.gz, from which sefaria-release.yml builds the pack the app downloads: Sefaria's refs turned into the library's heRefs as SeforimLibrary's Sefaria reader writes them, only the lines the library has kept; Sefaria's ר written ר', titles of no Hebrew letter, the authors' root and three mentions that are no person left out. *Note:* Needs pymongo's bson; reads the dump as data and writes a deterministic gzip. | Pardes's own; the data credited to Sefaria (sefaria-data/NOTICE.txt) |
+
+#### Sefaria's data (`sefaria-data/`)
+
+| File | What it is | Where it comes from |
+|---|---|---|
+| `sefaria-data/NOTICE.txt` | The credit and terms of the four files beside it: Sefaria's dump of 2026-11-25; its topics, passages and mentions carry no licence in the dump, and are used crediting Sefaria while Pardes asks it; Krupnik's dictionary is in the public domain. The pack's release notes repeat it. *Note:* in SeforimApp/src/jvmMain/resources/sefaria/ until 2026-11-27, when the data left the app for a pack of its own. | Pardes's own, after Pardes's kleikodesh/NOTICE.txt |
+| `sefaria-data/topics.tsv.gz` | Sefaria's topics with Hebrew names, gzipped TSV (2.1 MB): 4,835 topics, the tree's 14 roots, 7,912 relations, and 340,112 rows of a topic's lines (168,976 of Sefaria's 190,289 links mapped to the library's lines). Built into the pack's file by SefariaPackBuilder (sefaria-release.yml). | Packed by scripts/sefaria_content.py from Sefaria's data; terms in NOTICE.txt |
+| `sefaria-data/sages.tsv.gz` | The persons the library's lines mention, gzipped TSV (1.1 MB): 1,557 persons, 88 ambiguous names, 649 relations and 226,297 mentions with the name as written (the people of Israel and the Name left out). Built into the pack's file. | Packed by scripts/sefaria_content.py from Sefaria's data; terms in NOTICE.txt |
+| `sefaria-data/sugyot.tsv.gz` | Sefaria's passages, gzipped TSV (306 KB): 14,261 sugyot, Mishnayot in the Gemara and stories of the Tanakh, each with its lines in the library. Built into the pack's file. | Packed by scripts/sefaria_content.py from Sefaria's data; terms in NOTICE.txt |
+| `sefaria-data/krupnik.tsv.gz` | Krupnik and Silberman's dictionary of the Talmud (1927, public domain) as Sefaria has it, gzipped TSV (485 KB): 18,957 entries, their other headwords and their text. Built into the pack's file. | Packed by scripts/sefaria_content.py from Sefaria's version; public domain |
 
 #### What is left of semantic-model/
 
