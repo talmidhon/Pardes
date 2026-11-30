@@ -155,6 +155,8 @@ class StudyPlanStore(
                         dayChange = dayChanges[row.id] ?: DayChange.MIDNIGHT,
                         evolving = row.id in evolving,
                     ).withMeta(meta[row.id])
+                    // An evolving plan has no part of several days: its period is a day while it evolves
+                    .let { if (it.evolving) it.copy(periodDays = 1) else it }
                     .withTrackings(
                         trackings[row.id].orEmpty().map { TrackingChange(LocalDate.ofEpochDay(it.fromDay), TrackingMode.of(it.mode)) },
                     )

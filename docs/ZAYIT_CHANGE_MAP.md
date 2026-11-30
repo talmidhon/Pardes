@@ -12267,3 +12267,11 @@ Becoming one means a new fork of Zayit and everything moved to it:
 - the stars, the Pages site and the secrets (the signing key, Cloudflare, Kaggle).
 
 **Decided on 2026-11-09:** Pardes stays as it is, a repository of its own that merges Zayit's releases.
+
+### Home grid additions
+
+- **The search bar and the shortcuts on the grid (the study upgrade's request 9):** `HomeBody` gives them what they need (`HomeParts`: the search's state and callbacks, the
+    shortcuts' event, kept for the Home by `homeParts`) and draws each above the widgets only while it is not in the layout (`placedIds`), each in the box it had (a nested `Box`, the
+    same layout), with `MoveToGridButton` over it while the widgets are edited; the Home as it is by default, and a layout saved before, are as they were.
+
+  - the widgets' gallery names of the search bar and the shortcuts, which can be put on the grid: `home_widget_name_search_bar`, `home_widget_name_shortcuts`.

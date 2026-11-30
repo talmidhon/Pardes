@@ -88,13 +88,18 @@ import io.github.kdroidfilter.seforimapp.features.bookcontent.BookContentEvent
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.components.revealItem
 import io.github.kdroidfilter.seforimapp.features.bookcontent.ui.panels.bookcontent.components.CatalogRow
 import io.github.kdroidfilter.seforimapp.features.home.widgets.FullWidthSection
+import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeParts
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeUserLocation
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeUserLocationViewModel
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsGrid
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsLayout
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsOverlay
 import io.github.kdroidfilter.seforimapp.features.home.widgets.HomeWidgetsState
+import io.github.kdroidfilter.seforimapp.features.home.widgets.MoveToGridButton
+import io.github.kdroidfilter.seforimapp.features.home.widgets.SearchBarWidget
+import io.github.kdroidfilter.seforimapp.features.home.widgets.ShortcutsWidget
 import io.github.kdroidfilter.seforimapp.features.home.widgets.decodeLayout
+import io.github.kdroidfilter.seforimapp.features.home.widgets.homeParts
 import io.github.kdroidfilter.seforimapp.features.onboarding.userprofile.Community
 import io.github.kdroidfilter.seforimapp.features.pdf.myPdfBookSuggestions
 import io.github.kdroidfilter.seforimapp.features.pdf.pdfIdOf
@@ -464,6 +469,9 @@ private fun HomeBody(
     val widgetsLayoutRaw by appSettings.homeWidgetsLayoutFlow.collectAsState()
     val widgetsLayout = remember(widgetsLayoutRaw) { decodeLayout(widgetsLayoutRaw) }
     widgetsLayout.forEach { it.widget.Detached(widgetsState) }
+    // Pardes (request 9 of the study upgrade): the search bar and the shortcuts, above the widgets unless the user put them on the grid
+    SideEffect { widgetsState.homeParts.value = HomeParts(searchUi, searchCallbacks, onEvent) }
+    val placedIds = widgetsLayout.mapTo(HashSet()) { it.widget.id }
 
     val scrollState = rememberScrollState()
 
@@ -490,7 +498,14 @@ private fun HomeBody(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         // Scrolls with the page instead of floating over the widgets
-                        FullWidthSection(gapAfter = 4.dp) { CatalogRow(onEvent = onEvent) }
+                        if (ShortcutsWidget.id !in placedIds) {
+                            FullWidthSection(gapAfter = 4.dp) {
+                                Box(Modifier.fillMaxWidth()) {
+                                    CatalogRow(onEvent = onEvent)
+                                    MoveToGridButton(widgetsState, ShortcutsWidget)
+                                }
+                            }
+                        }
                         // Pardes: the big name hidden by the setting of Settings › תצוגה (request 67 of stage 3)
                         if (logoShown) {
                             FullWidthSection(gapAfter = 4.dp) {
@@ -504,18 +519,21 @@ private fun HomeBody(
                                 }
                             }
                         }
-                        FullWidthSection(gapAfter = 4.dp) {
-                            Box(
-                                Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(homeContentModifier) {
-                                    UnifiedSearchBar(
-                                        searchUi = searchUi,
-                                        searchCallbacks = searchCallbacks,
-                                        // Pardes: the next searches by meaning or not, at the bar's end (request 54 of stage 3)
-                                        trailing = { NextSearchModeSwitch() },
-                                    )
+                        if (SearchBarWidget.id !in placedIds) {
+                            FullWidthSection(gapAfter = 4.dp) {
+                                Box(
+                                    Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(homeContentModifier) {
+                                        UnifiedSearchBar(
+                                            searchUi = searchUi,
+                                            searchCallbacks = searchCallbacks,
+                                            // Pardes: the next searches by meaning or not, at the bar's end (request 54 of stage 3)
+                                            trailing = { NextSearchModeSwitch() },
+                                        )
+                                        MoveToGridButton(widgetsState, SearchBarWidget)
+                                    }
                                 }
                             }
                         }
